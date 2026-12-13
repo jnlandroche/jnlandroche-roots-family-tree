@@ -390,6 +390,8 @@
     let score = '';
     if (typeof pct === 'number') {
       score = '<p class="scoreline"><b>' + esc(String(pct)) + '%</b> complete</p>';
+      const note = P.text(fam.completion_note).trim();
+      if (note) score += '<p class="completion-note">' + esc(note) + '</p>';
     }
     const nextText = P.text(fam.next_best_action).trim();
     const next = nextText ? '<p class="nextbest">' + esc(nextText) + '</p>' : '';
@@ -402,8 +404,46 @@
     document.body.style.setProperty('--stripH', h + 'px');
   }
 
+  async function launchSite() {
+    S.screen = 'app';
+    document.documentElement.classList.remove('flow');
+    document.body.classList.remove('flow', 'app');
+    document.body.classList.add('site');
+    document.documentElement.classList.add('site');
+    const strip = $('#strip');
+    if (strip) strip.hidden = true;
+    const meta = P.metaView(S.family);
+    const title = meta.title || 'Your family';
+    $('#brandName').textContent = title;
+    $('#brandSub').textContent = S.invite && S.invite.label ? S.invite.label : '';
+    const mark = document.querySelector('.mark');
+    if (mark) mark.textContent = title.replace(/[^A-Za-z]/g, '').charAt(0).toUpperCase() || 'F';
+    const brand = document.querySelector('.brand');
+    if (brand) brand.setAttribute('href', '#/tree');
+    if (!document.getElementById('views')) {
+      const tpl = document.getElementById('site-tpl');
+      const frag = tpl.content.cloneNode(true);
+      const bar = document.getElementById('bottombar');
+      bar.parentNode.insertBefore(frag, bar);
+    }
+    $('#main').innerHTML = '';
+    try {
+      if (!window.__rootsBooted) {
+        const geoRes = await fetch('data/geo.json');
+        const geo = await geoRes.json();
+        window.ROOTS_MODEL = adaptFamily(S.family, geo);
+        window.__rootsBooted = true;
+        if (!location.hash || location.hash === '#/' || location.hash === '#/people') location.hash = '#/tree';
+        await window.rootsBoot();
+      }
+    } catch (err) {
+      toast('The map could not open. Reload the page.');
+    }
+  }
+
   function showApp() {
     stopPoll();
+    if (S.entry && !S.example) { launchSite(); return; }
     setMode('app');
     const meta = P.metaView(S.family);
     $('#brandName').textContent = meta.title || 'Your family';
@@ -503,6 +543,7 @@
     return '<div class="fact"><span class="badge b-' + esc(c) + '">' + esc(c === 'STORY' ? 'FAMILY STORY' : c) + '</span><b>' + esc(view.t) + '</b>: ' + esc(view.v) + ((view.s || view.n) ? '<span class="n">' + esc(view.s) + (view.n ? (view.s ? ' · ' : '') + esc(view.n) : '') + '</span>' : '') + '</div>';
   }
   function openProfile(id, silent) {
+    if (document.body.classList.contains('site')) return;
     const p = person(id);
     if (!p) return;
     S.profileId = id;
@@ -514,6 +555,7 @@
     if (!silent && location.hash !== '#/p/' + encodeURIComponent(id)) history.pushState(null, '', '#/p/' + encodeURIComponent(id));
   }
   function closeProfile(silent) {
+    if (document.body.classList.contains('site')) return;
     const pr = $('#profile');
     if (!pr.classList.contains('open')) return;
     pr.classList.remove('open');
@@ -1219,6 +1261,21 @@
         writeStore(k('draft'), payloadFromForm(e.target.form));
       }
     });
+    document.addEventListener('click', function (e) {
+      if (!document.body.classList.contains('site')) return;
+      if (!e.target.closest('#v-ask, #v-more')) return;
+      const act = e.target.closest('[data-act]');
+      if (act) onAct(act);
+    });
+    document.addEventListener('submit', function (e) {
+      if (!document.body.classList.contains('site')) return;
+      if (e.target.id === 'askform') { e.preventDefault(); submitQuestion(e.target); }
+      if (e.target.id === 'upform') { e.preventDefault(); submitUpload(e.target); }
+    });
+    window.rootsFillExtra = function (name) {
+      if (name === 'ask') renderAsk();
+      if (name === 'more') renderMore();
+    };
     $('#strip').addEventListener('click', function (e) {
       const act = e.target.closest('[data-act]');
       if (act) onAct(act);
@@ -1238,12 +1295,14 @@
     $('#lbprev').addEventListener('click', function () { stepSlide(-1); });
     $('#lbnext').addEventListener('click', function () { stepSlide(1); });
     document.addEventListener('keydown', function (e) {
+      if (document.body.classList.contains('site')) return;
       if (e.key === 'Escape') {
         if ($('#lb').classList.contains('open')) $('#lb').classList.remove('open');
         else closeProfile(false);
       }
     });
     window.addEventListener('hashchange', function () {
+      if (document.body.classList.contains('site')) return;
       if (S.screen !== 'app') return;
       const h = location.hash.replace(/^#\/?/, '');
       if (h.indexOf('p/') === 0) { openProfile(decodeURIComponent(h.slice(2)), true); return; }

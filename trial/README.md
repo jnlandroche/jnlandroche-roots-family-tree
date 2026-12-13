@@ -112,7 +112,7 @@ The file matches the prototype model for people, photos, bios, places, and sourc
 
 `status` is one of `intake_received`, `researching`, `peek_ready`, `updated`.
 
-`completion_pct` is a number from 0 to 100. The heirloom book card stays locked under 80 and shows "unlocks at 80%". At 80 or above it shows "$129 proposed, trial: request a proof".
+`completion_pct` is a number from 0 to 100. The page shows the higher of that number and the highest percent already shown to the same invite. That high value is stored on the invite's entry record as `completion_high`, next to the unlock flag, with no family facts. `completion_note`, when the file has one, is shown under the percent. The heirloom book card stays locked under 80 and shows "unlocks at 80%". At 80 or above it shows "$129 proposed, trial: request a proof".
 
 `est_credits_to_complete` may stay in the file. The page ignores it and shows the completion percent.
 
@@ -173,7 +173,7 @@ The page does not show a credit balance or a per-branch research button. The com
 
 `unlock_card` and `unlock_photos` are rejected. A second unlock does not send another research round. New finds you publish are already unlocked.
 
-The entry-unlocked flag is stored for the invite id only, as `{ "entry_unlocked": true, "at": "<ISO time>" }`, with no family facts in that record. In production that record is a private Vercel Blob. Locally it is the JSON file named by `ENTRY_STATE_PATH`, or `data/entry-state.json`.
+The entry record is stored for the invite id only, as `{ "entry_unlocked": true, "at": "<ISO time>", "completion_high": 42 }`, with no family facts in that record. `completion_high` is the highest completion percent shown so far and can be present before the tree is unlocked. In production that record is a private Vercel Blob. Locally it is the JSON file named by `ENTRY_STATE_PATH`, or `data/entry-state.json`.
 
 ## What the webhook receives
 

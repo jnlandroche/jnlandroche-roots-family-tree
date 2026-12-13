@@ -466,6 +466,18 @@ function entryRowOpen(map, id) {
   return !!(row && row.entry_unlocked === true);
 }
 
+function entryRow(map, id) {
+  const row = map && map[id];
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return {};
+  return row;
+}
+
+function finitePct(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  if (value < 0 || value > 100) return null;
+  return value;
+}
+
 let entryMemory = null;
 
 function blobApi() {
@@ -538,9 +550,42 @@ async function markEntry(id) {
   if (!ID_RE.test(id)) throw new Error('entry_store_failed');
   const map = Object.assign({}, await readEntryMap());
   if (entryRowOpen(map, id)) return false;
-  map[id] = { entry_unlocked: true, at: new Date().toISOString() };
+  const prev = entryRow(map, id);
+  const next = { entry_unlocked: true, at: new Date().toISOString() };
+  const high = finitePct(prev.completion_high);
+  if (high != null) next.completion_high = high;
+  map[id] = next;
   await writeEntryMap(map);
   return true;
+}
+
+async function applyCompletionFloor(id, pct) {
+  const current = finitePct(pct);
+  if (!ID_RE.test(id)) return current;
+  let map;
+  try {
+    map = await readEntryMap();
+  } catch (err) {
+    console.error('trial entry state failed');
+    return current;
+  }
+  const stored = finitePct(entryRow(map, id).completion_high);
+  const shown = stored == null ? current : (current == null ? stored : Math.max(stored, current));
+  if (shown == null || shown === stored) return shown;
+  try {
+    const fresh = Object.assign({}, await readEntryMap());
+    const row = entryRow(fresh, id);
+    const again = finitePct(row.completion_high);
+    const next = again == null ? shown : Math.max(again, shown);
+    if (next !== again) {
+      fresh[id] = Object.assign({}, row, { completion_high: next });
+      await writeEntryMap(fresh);
+    }
+    return next == null ? shown : next;
+  } catch (err) {
+    console.error('trial entry state failed');
+    return shown;
+  }
 }
 
 function familyKeyBuffer() {
@@ -661,11 +706,14 @@ async function handleFamily(req, res) {
   if (!family) {
     return send(res, 200, { ok: true, status: 'researching', entry_unlocked: entryOpen, family: null });
   }
+  const presented = presentFamily(family, entryOpen);
+  const shown = await applyCompletionFloor(session.id, presented.completion_pct);
+  if (shown != null) presented.completion_pct = shown;
   return send(res, 200, {
     ok: true,
     entry_unlocked: entryOpen,
     status: family.status || 'peek_ready',
-    family: presentFamily(family, entryOpen)
+    family: presented
   });
 }
 

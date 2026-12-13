@@ -130,6 +130,9 @@ function checkFiles() {
   assert(appJs.indexOf('Research this branch') === -1, 'research buttons are gone');
   assert(appJs.includes('still digging into'), 'open walls stay on the page');
   assert(appJs.includes('Trial: payment skipped'), 'trial payment copy');
+  assert(appJs.includes('completion_note'), 'completion note sits under the percent');
+  const serverJs = fs.readFileSync(path.join(root, 'api', 'lib', 'server.js'), 'utf8');
+  assert(serverJs.includes('completion_high'), 'completion max is stored with the unlock record');
   assert(appJs.indexOf('unlock_card') === -1 && appJs.indexOf('unlock_photos') === -1, 'per-card unlocks are gone from the page');
   assert(vercel.routes.some(function (r) { return r.src === '/data/entry-state.json' && r.dest === '/api/hidden'; }), 'entry state file is not public');
   assert(pkg.dependencies && pkg.dependencies['@vercel/blob'], 'blob client is a dependency');
@@ -361,6 +364,7 @@ async function main() {
     const sample = {
       status: 'peek_ready',
       completion_pct: 11,
+      completion_note: 'A sample line under the percent.',
       est_credits_to_complete: 4,
       estimate_note: 'sample only',
       next_best_action: 'Look at the sample line.',
@@ -432,6 +436,28 @@ async function main() {
       assert(loaded.json.family.people.pat.facts[0].c === 'CONFIRMED' && loaded.json.family.people.pat.facts[0].v === 'A sample fact', 'fact objects round-trip');
       assert(loaded.json.status === 'peek_ready', 'status comes from the ciphertext');
       assert(loaded.json.entry_unlocked === false, 'a new invite is not entry-unlocked');
+      assert(loaded.json.family.completion_pct === 11, 'completion starts at the file value');
+      assert(loaded.json.family.completion_note === 'A sample line under the percent.', 'completion note is returned with the family');
+      const entryState = function () { return JSON.parse(fs.readFileSync(process.env.ENTRY_STATE_PATH, 'utf8')).testfam || {}; };
+      assert(entryState().completion_high === 11 && entryState().entry_unlocked !== true, 'the first shown percent is stored before unlock');
+      const republish = function () {
+        fs.writeFileSync(scriptInput, JSON.stringify(sample));
+        const again = spawnSync(process.execPath, [path.join(root, 'scripts', 'encrypt-family.js'), scriptInput, 'testfam', scriptOut], {
+          env: Object.assign({}, process.env, { FAMILY_DATA_KEY: sampleKey }),
+          encoding: 'utf8'
+        });
+        assert(again.status === 0, 're-encrypt exits 0');
+        fs.copyFileSync(scriptOut, encPath);
+      };
+      sample.completion_pct = 4;
+      republish();
+      const dropped = await request(port, 'GET', '/api/family', { headers: { Cookie: pair } });
+      assert(dropped.json && dropped.json.family && dropped.json.family.completion_pct === 11, 'completion does not fall below the percent already shown');
+      sample.completion_pct = 40;
+      republish();
+      const raised = await request(port, 'GET', '/api/family', { headers: { Cookie: pair } });
+      assert(raised.json && raised.json.family && raised.json.family.completion_pct === 40, 'a higher completion replaces the stored max');
+      assert(entryState().completion_high === 40, 'the stored max rises');
       assert(loaded.raw.indexOf('Hidden sample bio') === -1 && loaded.raw.indexOf('Hidden sample fact') === -1, 'locked card details are stripped before entry');
       assert(loaded.json.family.people.hid && loaded.json.family.people.hid.teaser && loaded.json.family.people.hid.teaser.relation === 'A cousin', 'locked card keeps its teaser');
       assert(wallet.creditsToFinish(loaded.json.family.walls.open) === 5, 'credits to finish ignore the JSON estimate');
@@ -466,6 +492,7 @@ async function main() {
       assert(againUnlock.status === 200 && hits.length === hitsBeforeEntry + 1, 'a second unlock does not research again');
       const opened = await request(port, 'GET', '/api/family', { headers: { Cookie: pair } });
       assert(opened.json && opened.json.entry_unlocked === true, 'entry unlock sticks on the next read');
+      assert(entryState().entry_unlocked === true && entryState().completion_high === 40, 'unlock keeps the stored completion max');
       assert(opened.raw.indexOf('Hidden sample bio') !== -1, 'entry unlock returns the full card');
       const again = await request(port, 'GET', '/api/family', { headers: { Cookie: pair } });
       assert(again.json && again.json.entry_unlocked === true, 'entry unlock persists for the invite');

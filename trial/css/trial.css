@@ -3,6 +3,12 @@
 html.flow, html.flow body { overflow: auto; height: auto; min-height: 100%; }
 html.flow body main { position: relative; inset: auto; min-height: 100vh; padding: calc(var(--topH) + 8px) 0 40px; }
 body.flow .bottombar { display: none !important; }
+body.site #main, body.site .trialstrip { display: none !important; }
+body.site { --stripH: 0px; }
+.brand { flex: 1; min-width: 0; }
+.bt { min-width: 0; }
+.bt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats { flex: none; }
 body.app { --stripH: 78px; }
 .trialstrip { display: none; }
 body.app .trialstrip {
@@ -35,6 +41,7 @@ body.app .trialstrip {
 }
 .scoreline { margin: 2px 0 0; font-size: 14.5px; color: var(--ink); }
 .scoreline b { font-family: var(--disp); font-size: 20px; color: var(--gold); font-weight: 800; }
+.completion-note { margin: 3px 0 0; max-width: 68ch; font-size: 13px; line-height: 1.4; color: var(--ink2); }
 .nextbest, .exbanner { margin: 3px 0 0; font-size: 13px; color: var(--ink2); line-height: 1.35; }
 .exbanner { color: #f0d58f; }
 body.app .view.scroll { padding-top: calc(var(--topH) + var(--stripH) + 16px); }
@@ -255,6 +262,9 @@ button.ibtn:disabled { opacity: .55; cursor: default; }
 .backlink { margin-top: 8px; }
 body.app .zoom { left: 16px; right: auto; top: calc(var(--topH) + var(--stripH) + 16px); transform: none; }
 @media (max-width: 860px) {
+  body.app .stats, body.site .stats { display: flex !important; }
+  body.app .stat:nth-child(n+2), body.site .stat:nth-child(n+2) { display: none !important; }
+  body.app .vtl { padding-left: 54px; overflow: visible; }
   .sheet, .gatecard { width: min(100% - 20px, 720px); border-radius: 22px; padding: 18px 14px 22px; }
   body.app { --stripH: 92px; }
   body.app .zoom { left: 10px; right: auto; top: auto; bottom: calc(50% + env(safe-area-inset-bottom)); }
