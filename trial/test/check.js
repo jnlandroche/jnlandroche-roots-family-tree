@@ -121,8 +121,9 @@ function checkFiles() {
   assert(pkg.engines && pkg.engines.node === '24.x', 'node 24 engine');
   assert(vercel.functions['api/family.js'].includeFiles === 'data/families/*', 'family function bundles ciphertext');
   assert(vercel.functions['api/media.js'].includeFiles === 'data/families/**', 'media function can read ciphertext');
-  assert(vercel.routes.some(function (r) { return r.src === '/data/families/(.*)' && r.status === 404; }), 'data families 404');
-  assert(vercel.routes.some(function (r) { return r.src === '/trial/data/families/(.*)' && r.status === 404; }), 'trial data families 404');
+  assert(vercel.routes.some(function (r) { return r.src === '/data/families/(.*)' && r.dest === '/api/hidden'; }), 'data families go to the 404 handler');
+  assert(vercel.routes.some(function (r) { return r.src === '/trial/data/families/(.*)' && r.dest === '/api/hidden'; }), 'trial data families go to the 404 handler');
+  assert(vercel.routes.some(function (r) { return r.src === '/invites.json' && r.dest === '/api/hidden'; }), 'invites.json goes to the 404 handler');
   assert(fs.existsSync(path.join(root, 'scripts', 'encrypt-family.js')), 'encrypt script exists');
   assert(html.includes('js/present.js'), 'present script is loaded');
 }

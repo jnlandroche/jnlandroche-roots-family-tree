@@ -29,9 +29,9 @@
       },
       "continue": true
     },
-    { "src": "/data/families/(.*)", "status": 404 },
-    { "src": "/trial/data/families/(.*)", "status": 404 },
-    { "src": "/invites.json", "status": 404 },
+    { "src": "/data/families/(.*)", "dest": "/api/hidden" },
+    { "src": "/trial/data/families/(.*)", "dest": "/api/hidden" },
+    { "src": "/invites.json", "dest": "/api/hidden" },
     { "src": "/api/(.*)", "dest": "/api/$1" },
     { "handle": "filesystem" }
   ]
