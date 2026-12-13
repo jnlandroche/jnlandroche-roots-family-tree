@@ -61,6 +61,22 @@ function familiesDir() {
   return path.join(projectRoot(), 'data', 'families');
 }
 
+function operatorSession(req) {
+  const expected = process.env.TRIAL_OPERATOR_TOKEN;
+  const got = req.headers['x-trial-operator'];
+  if (typeof expected !== 'string' || expected.length < 32 || typeof got !== 'string') return null;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(got);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  if (!sessionKey()) return null;
+  return {
+    v: 1,
+    id: 'fam01',
+    label: 'Trial family 1',
+    exp: Math.floor(Date.now() / 1000) + MAX_AGE
+  };
+}
+
 function sessionKey() {
   if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
   const signing = process.env.GROK_WEBHOOK_SIGNING_SECRET;
@@ -312,6 +328,12 @@ async function handleSession(req, res) {
   const url = requestUrl(req);
   const queryToken = url.searchParams.get('i');
   if (req.method === 'GET' && !queryToken) {
+    const op = operatorSession(req);
+    if (op) {
+      return send(res, 200, { ok: true, invite_id: op.id, label: op.label }, {
+        'Set-Cookie': cookieHeader(signSession(op), req)
+      });
+    }
     const session = sessionKey() ? verifySession(readCookie(req)) : null;
     if (!session) {
       return send(res, 401, { ok: false, error: 'invite_only', message: 'This link is invite-only.' });
