@@ -28,7 +28,8 @@ function isBlocked(pathname) {
     || pathname === '/data/families'
     || pathname.startsWith('/data/families/')
     || pathname === '/trial/data/families'
-    || pathname.startsWith('/trial/data/families/');
+    || pathname.startsWith('/trial/data/families/')
+    || pathname === '/data/entry-state.json';
 }
 
 function serveStatic(req, res) {

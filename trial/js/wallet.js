@@ -8,8 +8,6 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const STARTING_CREDITS = 30;
   const COSTS = {
-    unlock_card: 2,
-    unlock_photos: 1,
     research_round: 5
   };
 
@@ -36,10 +34,13 @@
   }
 
   function listKey(action) {
-    if (action === 'unlock_card') return 'unlocked_cards';
-    if (action === 'unlock_photos') return 'unlocked_photos';
     if (action === 'research_round') return 'research_rounds';
     return '';
+  }
+
+  function creditsToFinish(openWalls) {
+    const n = Array.isArray(openWalls) ? openWalls.length : 0;
+    return 5 * n;
   }
 
   function spend(ledger, input) {
@@ -80,8 +81,8 @@
         ref: id,
         balance_after: nextBalance
       }]),
-      unlocked_cards: ledger.unlocked_cards.concat(action === 'unlock_card' ? [id] : []),
-      unlocked_photos: ledger.unlocked_photos.concat(action === 'unlock_photos' ? [id] : []),
+      unlocked_cards: ledger.unlocked_cards.slice(),
+      unlocked_photos: ledger.unlocked_photos.slice(),
       research_rounds: ledger.research_rounds.concat(action === 'research_round' ? [id] : [])
     };
     return { ok: true, already: false, ledger: next, cost: cost, balance: nextBalance };
@@ -106,6 +107,7 @@
     storageKey: storageKey,
     emptyLedger: emptyLedger,
     spend: spend,
+    creditsToFinish: creditsToFinish,
     bookAvailable: bookAvailable,
     hasFullCard: hasFullCard
   };

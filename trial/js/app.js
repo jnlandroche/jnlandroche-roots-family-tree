@@ -10,12 +10,14 @@
     });
   };
   const SHARE_TEXT = "I'm in a private family-tree trial. I can't forward my link. Each person gets their own from Jeff. If you're a sibling or a spouse and want to add what you know, ask Jeff and he'll send you a link.";
+  const TREE_CTA = 'Unlock your whole tree — $19 (proposed), includes 10 credits';
   const NS = 'http://www.w3.org/2000/svg';
   const S = {
     screen: 'boot',
     invite: null,
     family: null,
     example: false,
+    entry: false,
     ledger: null,
     realLedger: null,
     view: 'people',
@@ -118,45 +120,17 @@
   }
   function cardOpen(p) {
     if (!p) return false;
-    if (!p.locked) return true;
-    if (S.ledger.unlocked_cards.indexOf(p.id) === -1) return false;
-    return W.hasFullCard(p);
-  }
-  function photosPaid(p) {
-    if (p.locked && S.ledger.unlocked_cards.indexOf(p.id) !== -1 && W.hasFullCard(p)) return true;
-    return S.ledger.unlocked_photos.indexOf(p.id) !== -1;
-  }
-  function photoStats(p) {
-    const all = P.list(p.photos);
-    const free = all.filter(function (ph) { return ph && !ph.locked; }).length;
-    const lockedObjs = all.filter(function (ph) { return ph && ph.locked; }).length;
-    const locked = Math.max(Number(p.photos_locked_count) || 0, lockedObjs);
-    return { total: free + locked, free: free, locked: locked };
+    if (S.entry) return true;
+    return p.locked !== true;
   }
   function shownPhotos(p) {
     if (!cardOpen(p)) return [];
-    const all = P.list(p.photos).filter(function (ph) { return ph && ph.src; });
-    if (photosPaid(p)) return all;
-    const free = all.filter(function (ph) { return !ph.locked; });
-    const first = free.filter(function (ph) { return ph.portrait; })[0] || free[0];
-    return first ? [first] : [];
+    return P.list(p.photos).filter(function (ph) { return ph && ph.src && (S.entry || ph.locked !== true); });
   }
   function photoCaption(p) {
-    const stats = photoStats(p);
     const n = shownPhotos(p).length;
-    if (!stats.total || !cardOpen(p)) return '';
-    if (stats.total > n) return n + ' of ' + stats.total + ' photos';
-    return stats.total === 1 ? '1 photo' : stats.total + ' photos';
-  }
-  function waitingCard(p) {
-    return !!(p.locked && S.ledger.unlocked_cards.indexOf(p.id) !== -1 && !W.hasFullCard(p));
-  }
-  function waitingPhotos(p) {
-    if (!cardOpen(p) || !photosPaid(p)) return false;
-    const locked = P.list(p.photos).filter(function (ph) { return ph && ph.locked; });
-    const withSrc = locked.filter(function (ph) { return ph.src; }).length;
-    const want = Math.max(Number(p.photos_locked_count) || 0, locked.length);
-    return want > withSrc;
+    if (!n || !cardOpen(p)) return '';
+    return n === 1 ? '1 photo' : n + ' photos';
   }
   function lineOf(id) {
     return P.list(S.family && S.family.lines).filter(function (l) { return l && l.id === id; })[0] || null;
@@ -242,7 +216,7 @@
     stopPoll();
     $('#brandName').textContent = 'Roots';
     $('#brandSub').textContent = S.invite.label || 'Private trial';
-    $('#main').innerHTML = '<div class="gatecard"><p class="freebanner">Trial mode: credits are free</p><h1>A private look at your family</h1><p class="lede">This trial is just for your invite. Start with what you know: parents, grandparents, a story, a place. A researcher then builds a free peek, a few people and a map, usually within a day.</p><div class="rowbtns"><button class="ibtn" type="button" data-act="intake">Tell us about your family</button></div><p class="lede" style="margin-top:16px"><button class="secondary ibtn" type="button" data-act="already">I already sent this</button></p></div>';
+    $('#main').innerHTML = '<div class="gatecard"><p class="freebanner">Trial: payment skipped</p><h1>A private look at your family</h1><p class="lede">This trial is just for your invite. Start with what you know: parents, grandparents, a story, a place. A researcher then builds a free peek, a few people and a map, usually within a day.</p><div class="rowbtns"><button class="ibtn" type="button" data-act="intake">Tell us about your family</button></div><p class="lede" style="margin-top:16px"><button class="secondary ibtn" type="button" data-act="already">I already sent this</button></p></div>';
   }
 
   function field(name, label, value, area) {
@@ -287,7 +261,7 @@
     const side = function (value, label) {
       return '<label><input type="radio" name="side" value="' + value + '"' + (d.side === value ? ' checked' : '') + '> ' + label + '</label>';
     };
-    $('#main').innerHTML = '<form class="sheet" id="intake" novalidate><p class="freebanner">Trial mode: credits are free</p><h1>What you know</h1><p class="lede">Rough is enough. Leave a blank where you are not sure. This stays on your invite, not on a public page.</p>' +
+    $('#main').innerHTML = '<form class="sheet" id="intake" novalidate><p class="freebanner">Trial: payment skipped</p><h1>What you know</h1><p class="lede">Rough is enough. Leave a blank where you are not sure. This stays on your invite, not on a public page.</p>' +
       '<div id="formerr" class="formerr" hidden></div>' +
       field('name', 'Your name', d.name) +
       '<label class="fld"><span>Email, optional</span><input name="email" type="email" inputmode="email" autocomplete="email" value="' + esc(d.email) + '"></label>' +
@@ -354,7 +328,7 @@
     setMode('status');
     $('#brandName').textContent = 'Roots';
     $('#brandSub').textContent = S.invite.label || 'Private trial';
-    $('#main').innerHTML = '<div class="gatecard"><p class="freebanner">Trial mode: credits are free</p><h1>Your researcher is on it. Your free peek appears here, usually within a day.</h1><div class="rowbtns"><button class="ibtn" type="button" data-act="check">Check for your peek</button><button class="ibtn secondary" type="button" data-act="example">Look at an example peek</button></div><p class="lede" style="margin-top:14px"><button class="secondary ibtn" type="button" data-act="edit">Edit what you sent</button></p></div>';
+    $('#main').innerHTML = '<div class="gatecard"><p class="freebanner">Trial: payment skipped</p><h1>Your researcher is on it. Your free peek appears here, usually within a day.</h1><div class="rowbtns"><button class="ibtn" type="button" data-act="check">Check for your peek</button><button class="ibtn secondary" type="button" data-act="example">Look at an example peek</button></div><p class="lede" style="margin-top:14px"><button class="secondary ibtn" type="button" data-act="edit">Edit what you sent</button></p></div>';
     stopPoll();
     S.poll = setInterval(function () { refreshRealFamily(false); }, 45000);
   }
@@ -377,6 +351,7 @@
     if (hasPeople(out.data.family)) {
       S.example = false;
       S.family = out.data.family;
+      S.entry = out.data.entry_unlocked === true;
       S.ledger = S.realLedger || loadLedger();
       showApp();
       if (announce) toast('Your peek is here.');
@@ -387,18 +362,26 @@
 
   const ICONS = {
     people: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14c3 0 5 2 5 5"/></svg>',
+    timeline: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h10M4 12h16M4 18h7"/></svg>',
     places: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
+    walls: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>',
     ask: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 16.5 3 21l4.8-1.6A8.5 8.5 0 1 0 5 16.5z"/></svg>',
     more: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></svg>'
   };
-  const NAV = [['people', 'People'], ['places', 'Map'], ['ask', 'Ask'], ['more', 'More']];
+
+  function navItems() {
+    const items = [['people', 'People']];
+    if (S.entry) items.push(['timeline', 'Timeline'], ['places', 'Map'], ['walls', 'Walls']);
+    items.push(['ask', 'Ask'], ['more', 'More']);
+    return items;
+  }
 
   function fillNav() {
-    const tabs = NAV.map(function (item) {
+    const tabs = navItems().map(function (item) {
       return '<a href="#/' + item[0] + '" data-v="' + item[0] + '"><span>' + ICONS[item[0]] + '</span>' + item[1] + '</a>';
     }).join('');
     $('#tabs').innerHTML = tabs;
-    $('#bottombar').innerHTML = NAV.map(function (item) {
+    $('#bottombar').innerHTML = navItems().map(function (item) {
       return '<a href="#/' + item[0] + '" data-v="' + item[0] + '"><span>' + ICONS[item[0]] + '</span>' + item[1] + '</a>';
     }).join('');
   }
@@ -406,17 +389,15 @@
   function scoreBits() {
     const fam = S.family || {};
     const pct = fam.completion_pct;
-    const est = fam.est_credits_to_complete;
+    const finish = W.creditsToFinish(P.wallsOpen(fam));
     let score = '';
     if (typeof pct === 'number') {
-      score = '<p class="scoreline"><b>' + esc(String(pct)) + '%</b> complete';
-      if (typeof est === 'number') score += est === 0 ? ' · 0 credits to finish' : ' · about ' + esc(String(est)) + ' credits to finish';
-      score += '</p>';
+      score = '<p class="scoreline"><b>' + esc(String(pct)) + '%</b> complete · ' + esc(String(finish)) + ' credits to finish</p>';
     }
     const nextText = P.text(fam.next_best_action).trim();
     const next = nextText ? '<p class="nextbest">' + esc(nextText) + '</p>' : '';
     const ex = S.example ? '<p class="exbanner">Example preview, not your family. <button type="button" class="textlink" data-act="leave-example">Back to your trial</button></p>' : '';
-    return '<p class="freebanner">Trial mode: credits are free</p>' + score + next + ex;
+    return '<p class="freebanner">Trial: payment skipped</p>' + score + next + ex;
   }
   function syncStrip() {
     const strip = $('#strip');
@@ -432,8 +413,9 @@
     $('#brandSub').textContent = S.example ? 'Example preview' : (S.invite.label || 'Private trial');
     const pct = S.family.completion_pct;
     const bal = S.ledger.balance;
+    const finish = W.creditsToFinish(P.wallsOpen(S.family));
     $('#stats').innerHTML = '<div class="stat"><b>' + esc(String(bal)) + '</b><span>credits</span></div>' +
-      (typeof pct === 'number' ? '<div class="stat"><b>' + esc(String(pct)) + '%</b><span>complete</span></div>' : '');
+      (typeof pct === 'number' ? '<div class="stat"><b>' + esc(String(pct)) + '%</b><span>complete</span></div><div class="stat"><b>' + esc(String(finish)) + '</b><span>to finish</span></div>' : '');
     const strip = $('#strip');
     strip.hidden = false;
     strip.innerHTML = scoreBits();
@@ -441,8 +423,10 @@
     fillNav();
     S.view = hashView();
     S.cam = null;
-    $('#main').innerHTML = '<section class="view scroll" id="v-people"></section><section class="view" id="v-places"><div class="vp" id="mapvp"><svg id="map" role="img" aria-label="Travel map"></svg></div><aside class="jlist" id="jlist"></aside><div class="placecard" id="placecard"></div><div class="zoom"><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="fit" aria-label="Fit the routes">◎</button></div></section><section class="view scroll" id="v-ask"></section><section class="view scroll" id="v-more"></section>';
+    $('#main').innerHTML = '<section class="view scroll" id="v-people"></section><section class="view scroll" id="v-timeline"></section><section class="view" id="v-places"><div class="vp" id="mapvp"><svg id="map" role="img" aria-label="Travel map"></svg></div><aside class="jlist" id="jlist"></aside><div class="placecard" id="placecard"></div><div class="zoom"><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="fit" aria-label="Fit the routes">◎</button></div></section><section class="view scroll" id="v-walls"></section><section class="view scroll" id="v-ask"></section><section class="view scroll" id="v-more"></section>';
     renderPeople();
+    renderTimeline();
+    renderWalls();
     renderAsk();
     renderMore();
     showView(S.view, false);
@@ -453,10 +437,12 @@
   function hashView() {
     const h = location.hash.replace(/^#\/?/, '').split(/[?#]/)[0];
     if (h.indexOf('p/') === 0) return 'people';
-    return ['people', 'places', 'ask', 'more'].indexOf(h) === -1 ? 'people' : h;
+    const allowed = navItems().map(function (item) { return item[0]; });
+    return allowed.indexOf(h) === -1 ? 'people' : h;
   }
   function showView(name, writeHash) {
-    const view = ['people', 'places', 'ask', 'more'].indexOf(name) === -1 ? 'people' : name;
+    const allowed = navItems().map(function (item) { return item[0]; });
+    const view = allowed.indexOf(name) === -1 ? 'people' : name;
     S.view = view;
     document.body.dataset.view = view;
     document.querySelectorAll('.view').forEach(function (el) { el.classList.toggle('on', el.id === 'v-' + view); });
@@ -475,7 +461,7 @@
     lines.forEach(function (l) { seen[l.id] = 1; });
     people().forEach(function (p) { if (p.line && !seen[p.line]) { seen[p.line] = 1; lines.push({ id: p.line, label: p.line, color: '#c9a45c' }); } });
     const meta = P.metaView(S.family);
-    let html = '<div class="wrap"><h1 class="vh">' + esc(meta.title || 'Your people') + '</h1><p class="vsub">' + esc(meta.subtitle || 'Unlocked cards are your free peek. Locked cards show the relationship until you spend trial credits.') + '</p><input class="search" id="psearch" placeholder="Search a name or a relationship" aria-label="Search people">';
+    let html = '<div class="wrap"><h1 class="vh">' + esc(meta.title || 'Your people') + '</h1><p class="vsub">' + esc(meta.subtitle || (S.entry ? 'Every card and photo found so far.' : 'Locked cards stay a teaser until you unlock the whole tree.')) + '</p><input class="search" id="psearch" placeholder="Search a name or a relationship" aria-label="Search people">';
     lines.forEach(function (line) {
       const group = people().filter(function (p) { return p.line === line.id; }).sort(function (a, b) { return (a.gen || 0) - (b.gen || 0); });
       if (!group.length) return;
@@ -484,7 +470,7 @@
     const walls = P.wallsOpen(S.family);
     if (walls.length) {
       html += '<div class="wallnote"><h2 class="vh" style="font-size:32px">Still open</h2><div class="wgrid">' + walls.map(function (w) {
-        return '<div class="wcard open"><h3>' + esc(w.title || 'Open question') + '</h3><p>' + esc(w.detail || '') + '</p></div>';
+        return '<div class="wcard open"><h3>' + esc(w.title || 'Open question') + '</h3><p>' + esc(w.detail || '') + '</p>' + researchButton(w.id || w.line) + '</div>';
       }).join('') + '</div></div>';
     }
     host.innerHTML = html + '</div>';
@@ -504,13 +490,13 @@
     }
     const cost = W.COSTS.research_round;
     const short = S.ledger.balance < cost;
-    return '<div class="line-actions"><button type="button" data-act="research" data-line="' + esc(lineId) + '"' + (short ? ' disabled' : '') + '>Research this line · ' + cost + ' credits' + (short ? ' · you have ' + S.ledger.balance : '') + '</button></div>';
+    return '<div class="line-actions"><button type="button" data-act="research" data-line="' + esc(lineId) + '"' + (short ? ' disabled' : '') + '>Research this branch — ' + cost + ' credits</button></div>';
   }
   function cardHTML(p) {
     const open = cardOpen(p);
     const style = tone(lineColor(p.line));
     if (!open) {
-      return '<article class="pcard locked" data-go="' + esc(p.id) + '" style="' + style + '"><div class="ph mono" aria-hidden="true"></div><span class="lockpill">2 credits</span><span class="tag">Locked</span><div class="meta"><h3>' + esc(teaserRelation(p)) + '</h3><p>' + esc(teaserBlurb(p)) + (waitingCard(p) ? ' Requested, your researcher will add it.' : '') + '</p></div></article>';
+      return '<article class="pcard locked" data-go="' + esc(p.id) + '" style="' + style + '"><div class="ph mono" aria-hidden="true"></div><span class="tag">Locked</span><div class="meta"><h3>' + esc(teaserRelation(p)) + '</h3><p>' + esc(teaserBlurb(p)) + '</p></div><button class="creditbtn treecta" type="button" data-act="entry">' + esc(TREE_CTA) + '</button></article>';
     }
     const ph = shownPhotos(p)[0];
     const src = ph ? safeSrc(ph.src) : '';
@@ -551,9 +537,9 @@
   }
   function profileHTML(p) {
     if (!cardOpen(p)) {
-      return '<div class="psec" style="padding-top:48px"><span class="tag">Locked · 2 credits</span><h1 style="font-family:var(--disp);font-size:36px;margin:12px 0">' + esc(teaserRelation(p)) + '</h1><p class="lede">' + esc(teaserBlurb(p)) + '</p>' +
-        (waitingCard(p) ? '<p class="asked">Requested, your researcher will add it</p>' : '<button class="creditbtn" type="button" data-act="unlock" data-id="' + esc(p.id) + '">Unlock this card · 2 credits</button>') +
-        '<p class="note">A locked card shows the relationship only. Trial credits are free.</p></div>';
+      return '<div class="psec" style="padding-top:48px"><span class="tag">Locked</span><h1 style="font-family:var(--disp);font-size:36px;margin:12px 0">' + esc(teaserRelation(p)) + '</h1><p class="lede">' + esc(teaserBlurb(p)) + '</p>' +
+        '<button class="creditbtn treecta" type="button" data-act="entry">' + esc(TREE_CTA) + '</button>' +
+        '<p class="note">One unlock opens every card and photo found so far. The price is proposed. This trial skips payment.</p></div>';
     }
     const photos = shownPhotos(p);
     const hero = photos[0];
@@ -561,7 +547,7 @@
     let html = '<div style="' + tone(lineColor(p.line)) + '">';
     if (src) {
       html += '<div class="hero" data-pi="0"><div class="bk" style="background-image:url(\'' + esc(src) + '\')"></div><img alt="' + esc(hero.caption || p.name) + '" src="' + esc(src) + '"><div class="grad"></div>' +
-        (photoStats(p).total > 1 ? '<span class="count">' + esc(photoCaption(p)) + '</span>' : '') + '</div>';
+        (shownPhotos(p).length > 1 ? '<span class="count">' + esc(photoCaption(p)) + '</span>' : '') + '</div>';
     } else {
       html += '<div class="hero nophoto"><div class="bigmono">' + esc(initials(p)) + '</div><div class="grad"></div></div>';
     }
@@ -609,10 +595,6 @@
         return '<figure data-pi="' + i + '"><img alt="' + esc(ph.caption || '') + '" src="' + esc(u) + '"><figcaption>' + esc(ph.caption || '') + '</figcaption></figure>';
       }).join('') + '</div>';
     }
-    if (cardOpen(p) && photoStats(p).total > shownPhotos(p).length && S.ledger.unlocked_photos.indexOf(p.id) === -1 && !(p.locked && S.ledger.unlocked_cards.indexOf(p.id) !== -1)) {
-      html += '<div class="line-actions"><button type="button" class="creditbtn" data-act="photos" data-id="' + esc(p.id) + '">Unlock remaining photos · 1 credit</button></div>';
-    }
-    if (waitingPhotos(p)) html += '<p class="asked">Requested, your researcher will add it</p>';
     const ids = [];
     facts.concat(leads, P.list(p.stories), photos).forEach(function (item) {
       sourceIds(item && item.s).forEach(function (id) { if (ids.indexOf(id) === -1) ids.push(id); });
@@ -625,6 +607,37 @@
     return html + '</div></div>';
   }
 
+  function renderTimeline() {
+    const host = $('#v-timeline');
+    if (!host) return;
+    const events = P.list(S.family && S.family.events).filter(function (ev) { return ev && typeof ev === 'object'; }).slice().sort(function (a, b) {
+      return (Number(a.year) || 0) - (Number(b.year) || 0);
+    });
+    let html = '<div class="wrap"><h1 class="vh">Timeline</h1><p class="vsub">Births, deaths, and the moves in the family file. Tap a row to open that person.</p>';
+    if (!events.length) html += '<p class="lede">No events are in the file yet.</p>';
+    events.forEach(function (ev) {
+      const who = person(ev.person);
+      const name = who && cardOpen(who) ? (label(who.short) || label(who.name)) : '';
+      html += '<button type="button" class="vrow" data-go="' + esc(ev.person || '') + '"><b>' + esc(String(ev.year || '')) + '</b><span>' + esc(name) + (ev.type ? ' · ' + esc(P.text(ev.type)) : '') + '</span><p>' + esc(P.text(ev.text)) + '</p></button>';
+    });
+    host.innerHTML = html + '</div>';
+  }
+  function renderWalls() {
+    const host = $('#v-walls');
+    if (!host) return;
+    const open = P.wallsOpen(S.family);
+    const fellBag = S.family && S.family.walls && typeof S.family.walls === 'object' && !Array.isArray(S.family.walls) ? S.family.walls.fell : [];
+    const fell = P.list(fellBag);
+    let html = '<div class="wrap"><h1 class="vh">Brick walls</h1><p class="vsub">A brick wall is a spot where the records run out, for now.</p><div class="wgrid">' + open.map(function (w) {
+      return '<div class="wcard open"><h3>' + esc(w.title || 'Open question') + '</h3><p>' + esc(w.detail || '') + '</p>' + researchButton(w.id || w.line) + '</div>';
+    }).join('') + '</div>';
+    if (fell.length) {
+      html += '<h1 class="vh" style="font-size:32px;margin-top:36px">Walls that fell</h1><div class="wgrid">' + fell.map(function (w) {
+        return '<div class="wcard fell"><h3>' + esc(w.title || '') + '</h3><p>' + esc(w.detail || '') + '</p></div>';
+      }).join('') + '</div>';
+    }
+    host.innerHTML = html + '</div>';
+  }
   function renderAsk() {
     const host = $('#v-ask');
     if (!host) return;
@@ -652,7 +665,7 @@
     const asked = S.example ? S.bookAsked : !!readStore(k('book'));
     const entries = (S.ledger.entries || []).slice().reverse();
     host.innerHTML = '<div class="wrap"><h1 class="vh">Your trial</h1><p class="vsub">' + esc(S.invite.label || '') + (S.example ? ' · example preview' : '') + '. Credits stay on this phone.</p>' +
-      '<section class="panel"><h2>' + esc(String(S.ledger.balance)) + ' credits</h2><p class="freebanner">Trial mode: credits are free</p><ul class="ledger">' + entries.map(function (entry) {
+      '<section class="panel"><h2>' + esc(String(S.ledger.balance)) + ' credits</h2><p class="freebanner">Trial: payment skipped</p><ul class="ledger">' + entries.map(function (entry) {
         const sign = entry.delta > 0 ? '+' : '';
         return '<li><span>' + esc(reasonText(entry)) + '<br><small style="color:var(--mut)">' + esc(when(entry.at)) + '</small></span><b class="' + (entry.delta < 0 ? 'neg' : 'pos') + '">' + sign + esc(String(entry.delta)) + '</b></li>';
       }).join('') + '</ul></section>' +
@@ -669,8 +682,6 @@
   }
   function reasonText(entry) {
     if (entry.reason === 'trial_grant') return 'Trial credits';
-    if (entry.reason === 'unlock_card') return 'Unlocked a person card';
-    if (entry.reason === 'unlock_photos') return 'Unlocked remaining photos';
     if (entry.reason === 'research_round') return 'Research round';
     return entry.reason || 'Credit';
   }
@@ -996,8 +1007,54 @@
     $('#placecard').classList.add('on');
   }
 
+  function pause(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+  function showCheckout() {
+    setMode('flow');
+    $('#main').innerHTML = '<div class="gatecard" id="checkout"><h1>Unlock your whole tree</h1><p class="price">$19 (proposed), includes 10 credits</p><p class="lede">Trial: payment skipped</p></div>';
+  }
+  async function runCheckout(follow) {
+    if (S.entry) {
+      if (follow && follow.action === 'research_round') return spend('research_round', follow.id);
+      return;
+    }
+    if (follow && follow.action === 'research_round') {
+      const preview = W.spend(S.ledger, { action: 'research_round', id: follow.id });
+      if (!preview.ok && !preview.already) {
+        toast('That costs ' + preview.cost + ' credits and you have ' + preview.balance + '. You\'re ' + preview.shortfall + ' short.');
+        return;
+      }
+    }
+    const shownAt = Date.now();
+    showCheckout();
+    try {
+      if (S.example) {
+        await pause(700);
+        toast('This example peek stays a preview.');
+        showApp();
+        return;
+      }
+      const out = await api('/api/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'entry_unlock', payload: {} })
+      });
+      if (!out.res.ok) throw new Error((out.data && out.data.message) || 'Could not unlock the tree.');
+      const fam = await api('/api/family');
+      if (!fam.res.ok || !fam.data || fam.data.entry_unlocked !== true) throw new Error('Could not open the tree.');
+      S.family = fam.data.family;
+      S.entry = true;
+      const wait = 2000 - (Date.now() - shownAt);
+      if (wait > 0) await pause(wait);
+      if (follow && follow.action === 'research_round') await spend('research_round', follow.id);
+      showApp();
+    } catch (error) {
+      toast(error.message);
+      showApp();
+    }
+  }
   async function spend(action, id) {
-    const p = person(id);
     const result = W.spend(S.ledger, { action: action, id: id });
     if (!result.ok) {
       toast('That costs ' + result.cost + ' credits and you have ' + result.balance + '. You\'re ' + result.shortfall + ' short.');
@@ -1005,21 +1062,17 @@
     }
     if (result.already) return;
     if (!S.example) {
-      const payload = action === 'research_round' ? { line_id: id } : { person_id: id };
-      const out = await api('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: action, payload: payload }) });
+      const out = await api('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'research_round', payload: { line_id: id } }) });
       if (!out.res.ok) throw new Error((out.data && out.data.message) || 'Could not send that.');
     }
     S.ledger = result.ledger;
     saveLedger();
-    const revealCard = action === 'unlock_card' && p && W.hasFullCard(p);
-    const revealPhotos = action === 'unlock_photos' && p && P.list(p.photos).some(function (ph) { return ph && ph.locked && ph.src; });
-    if (!revealCard && !revealPhotos) toast('Requested, your researcher will add it');
+    toast('Requested, your researcher will add it');
     const view = S.view;
     const profile = S.profileId;
     showApp();
     showView(view, false);
     if (profile) openProfile(profile, true);
-    else if (revealCard) openProfile(id);
   }
 
   async function submitIntake(form) {
@@ -1259,8 +1312,16 @@
     if (act === 'example') return loadExample();
     if (act === 'leave-example') {
       S.example = false;
-      S.family = null;
       S.ledger = S.realLedger || loadLedger();
+      const fam = await api('/api/family');
+      if (fam.res.ok && hasPeople(fam.data && fam.data.family)) {
+        S.family = fam.data.family;
+        S.entry = fam.data.entry_unlocked === true;
+        location.hash = '#/people';
+        return showApp();
+      }
+      S.family = null;
+      S.entry = false;
       return showStatus();
     }
     if (act === 'share') { const box = $('#sharebox'); if (box) box.hidden = false; return; }
@@ -1269,11 +1330,17 @@
       catch (err) { toast('Select the text and copy it.'); }
       return;
     }
-    if (act === 'unlock' || act === 'photos' || act === 'research') {
-      const id = act === 'research' ? node.dataset.line : node.dataset.id;
-      const action = act === 'unlock' ? 'unlock_card' : act === 'photos' ? 'unlock_photos' : 'research_round';
-      try { await spend(action, id); }
+    if (act === 'entry') {
+      try { await runCheckout(null); }
       catch (error) { toast(error.message); }
+      return;
+    }
+    if (act === 'research') {
+      const id = node.dataset.line;
+      try {
+        if (!S.entry) await runCheckout({ action: 'research_round', id: id });
+        else await spend('research_round', id);
+      } catch (error) { toast(error.message); }
       return;
     }
     if (act === 'book') return requestBook();
@@ -1287,6 +1354,7 @@
     }
     S.realLedger = S.ledger;
     S.example = true;
+    S.entry = false;
     S.family = out.data.family;
     S.ledger = W.emptyLedger(S.invite.id);
     S.bookAsked = false;
@@ -1332,6 +1400,7 @@
       if (!fam.res.ok) return renderGate(false);
       if (hasPeople(fam.data.family)) {
         S.family = fam.data.family;
+        S.entry = fam.data.entry_unlocked === true;
         S.example = false;
         return showApp();
       }

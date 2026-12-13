@@ -85,7 +85,7 @@ function checkFiles() {
   const encRaw = fs.readFileSync(encFile, 'utf8').replace(/\s/g, '');
   assert(/^[A-Za-z0-9+/]+={0,2}$/.test(encRaw) && encRaw.length > 40, 'fam01 ciphertext is base64');
   assert(encRaw.indexOf('{') === -1, 'fam01 ciphertext is not JSON text');
-  ['goffstown_main_st_2014.jpg', 'saugus_town_hall.jpg', 'manchester_elm_st_c1907.jpg', 'wentworth_town_hall.jpg', 'manchester_elm_st_1930s.jpg', 'hugh_evans_tontoquonian_1930.jpg', 'wentworth_common.jpg', 'rumney_town_hall.jpg', 'amoskeag_mill_no2.jpg'].forEach(function (name) {
+  ['goffstown_main_st_2014.jpg', 'saugus_town_hall.jpg', 'manchester_elm_st_c1907.jpg', 'wentworth_town_hall.jpg', 'manchester_elm_st_1930s.jpg', 'hugh_evans_tontoquonian_1930.jpg', 'wentworth_common.jpg', 'rumney_town_hall.jpg', 'amoskeag_mill_no2.jpg', 'plymouth_main_st_1908.jpg'].forEach(function (name) {
     assert(fs.existsSync(path.join(root, 'data', 'families', 'media', 'fam01', name)), 'missing photo ' + name);
   });
 
@@ -126,6 +126,12 @@ function checkFiles() {
   assert(vercel.routes.some(function (r) { return r.src === '/invites.json' && r.dest === '/api/hidden'; }), 'invites.json goes to the 404 handler');
   assert(fs.existsSync(path.join(root, 'scripts', 'encrypt-family.js')), 'encrypt script exists');
   assert(html.includes('js/present.js'), 'present script is loaded');
+  assert(appJs.includes('Unlock your whole tree — $19 (proposed), includes 10 credits'), 'tree unlock copy');
+  assert(appJs.includes('Research this branch — ') && appJs.includes("credits</button>"), 'research copy');
+  assert(appJs.includes('Trial: payment skipped'), 'trial payment copy');
+  assert(appJs.indexOf('unlock_card') === -1 && appJs.indexOf('unlock_photos') === -1, 'per-card unlocks are gone from the page');
+  assert(vercel.routes.some(function (r) { return r.src === '/data/entry-state.json' && r.dest === '/api/hidden'; }), 'entry state file is not public');
+  assert(pkg.dependencies && pkg.dependencies['@vercel/blob'], 'blob client is a dependency');
 }
 
 function checkPresent() {
@@ -151,17 +157,21 @@ function checkWallet() {
     ledger = spent.ledger;
   }
   assert(ledger.balance === 0, 'six research rounds drain 30 credits');
-  const over = wallet.spend(ledger, { action: 'unlock_card', id: 'someone' });
+  const over = wallet.spend(ledger, { action: 'research_round', id: 'extra-line' });
   assert(over.ok === false && over.error === 'insufficient_credits', 'overspend is refused');
-  assert(over.shortfall === 2, 'shortfall is 2');
+  assert(over.shortfall === 5, 'shortfall is 5');
   assert(over.balance === 0 && over.ledger.balance === 0, 'balance stays 0');
   assert(over.ledger.entries.length === ledger.entries.length, 'refused spend does not add a ledger row');
 
   const fresh = wallet.emptyLedger('testfam');
-  const once = wallet.spend(fresh, { action: 'unlock_card', id: 'mae' });
-  const twice = wallet.spend(once.ledger, { action: 'unlock_card', id: 'mae' });
-  assert(twice.ok === true && twice.already === true, 'repeat unlock is not charged');
-  assert(twice.balance === once.balance, 'repeat unlock leaves the balance');
+  const dropped = wallet.spend(fresh, { action: 'unlock_card', id: 'mae' });
+  assert(dropped.ok === false && dropped.error === 'unknown_action', 'card unlocks are not a credit action');
+  const once = wallet.spend(fresh, { action: 'research_round', id: 'bookmark' });
+  const twice = wallet.spend(once.ledger, { action: 'research_round', id: 'bookmark' });
+  assert(twice.ok === true && twice.already === true, 'repeat research is not charged');
+  assert(twice.balance === once.balance, 'repeat research leaves the balance');
+  assert(wallet.creditsToFinish([{ id: 'a' }]) === 5, 'one open wall is 5 credits');
+  assert(wallet.creditsToFinish([]) === 0, 'no open walls is 0 credits');
   assert(wallet.bookAvailable(79) === false, 'book stays locked at 79');
   assert(wallet.bookAvailable(80) === true, 'book opens at 80');
   assert(wallet.hasFullCard({ bio: 'A story' }) === true, 'bio counts as a full card');
@@ -176,6 +186,7 @@ async function main() {
   const token = 'good-token-for-tests';
   const hash = crypto.createHash('sha256').update(token, 'utf8').digest('hex');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'roots-trial-'));
+  process.env.ENTRY_STATE_PATH = path.join(dir, 'entry-state.json');
   const invitesPath = path.join(dir, 'invites.json');
   const real = JSON.parse(fs.readFileSync(path.join(root, 'invites.json'), 'utf8'));
   fs.writeFileSync(invitesPath, JSON.stringify(real.concat([{
@@ -221,6 +232,7 @@ async function main() {
   assert(serverApi.ID_RE.test('_example') === false, '_example is not an invite id');
 
   delete process.env.FAMILY_DATA_KEY;
+  delete process.env.BLOB_READ_WRITE_TOKEN;
   const app = createServer();
   const port = await listen(app);
 
@@ -375,10 +387,25 @@ async function main() {
             { src: 'media/testfam/open.svg', locked: false },
             { src: 'media/testfam/shut.svg', locked: true }
           ]
+        },
+        hid: {
+          id: 'hid',
+          name: 'Hidden Sample',
+          relation: 'cousin',
+          line: 'sample',
+          locked: true,
+          teaser: { relation: 'A cousin', blurb: 'Still in the peek.' },
+          bio: 'Hidden sample bio',
+          facts: [{ t: 'note', v: 'Hidden sample fact', c: 'CONFIRMED' }],
+          photos: [{ src: 'media/testfam/hid.svg', locked: false }]
         }
       },
-      places: {},
-      journeys: [],
+      places: {
+        town: { id: 'town', name: 'Sample Town', lat: 43.2, lon: -71.5, people: ['pat'] }
+      },
+      journeys: [{ id: 'j1', title: 'A sample route', line: 'sample', who: ['pat'], stops: ['town'], text: 'A sample route across one town.' }],
+      events: [{ id: 'e1', person: 'pat', type: 'birth', year: 1901, text: 'A sample birth', place: 'town', c: 'CONFIRMED', line: 'sample' }],
+      walls: { open: [{ id: 'w-sample', line: 'sample', title: 'A sample wall', detail: 'Still open.' }], fell: [] },
       qa: []
     };
     const familiesDir = path.join(root, 'data', 'families');
@@ -403,18 +430,47 @@ async function main() {
       assert(loaded.json.family.meta.title !== 'PLAINTEXT SHOULD NOT LOAD', 'plaintext family file is ignored');
       assert(loaded.json.family.people.pat.facts[0].c === 'CONFIRMED' && loaded.json.family.people.pat.facts[0].v === 'A sample fact', 'fact objects round-trip');
       assert(loaded.json.status === 'peek_ready', 'status comes from the ciphertext');
+      assert(loaded.json.entry_unlocked === false, 'a new invite is not entry-unlocked');
+      assert(loaded.raw.indexOf('Hidden sample bio') === -1 && loaded.raw.indexOf('Hidden sample fact') === -1, 'locked card details are stripped before entry');
+      assert(loaded.json.family.people.hid && loaded.json.family.people.hid.teaser && loaded.json.family.people.hid.teaser.relation === 'A cousin', 'locked card keeps its teaser');
+      assert(wallet.creditsToFinish(loaded.json.family.walls.open) === 5, 'credits to finish ignore the JSON estimate');
+      assert(loaded.json.family.est_credits_to_complete === 4, 'the JSON estimate can disagree');
       const mediaDir = path.join(familiesDir, 'media', 'testfam');
       fs.mkdirSync(mediaDir, { recursive: true });
       const svg = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
       fs.writeFileSync(path.join(mediaDir, 'open.svg'), svg);
       fs.writeFileSync(path.join(mediaDir, 'shut.svg'), svg);
+      fs.writeFileSync(path.join(mediaDir, 'hid.svg'), svg);
       fs.writeFileSync(path.join(mediaDir, 'extra.svg'), svg);
       const openPhoto = await request(port, 'GET', '/api/media?f=' + encodeURIComponent('media/testfam/open.svg'), { headers: { Cookie: pair } });
       assert(openPhoto.status === 200 && openPhoto.raw.indexOf('<svg') !== -1, 'unlocked encrypted-family photo is served');
       const shutPhoto = await request(port, 'GET', '/api/media?f=' + encodeURIComponent('media/testfam/shut.svg'), { headers: { Cookie: pair } });
       assert(shutPhoto.status === 403 && shutPhoto.raw.indexOf('<svg') === -1, 'locked encrypted-family photo is 403');
+      const hidPhoto = await request(port, 'GET', '/api/media?f=' + encodeURIComponent('media/testfam/hid.svg'), { headers: { Cookie: pair } });
+      assert(hidPhoto.status === 403, 'a locked card photo is 403 before entry');
       const extraPhoto = await request(port, 'GET', '/api/media?f=' + encodeURIComponent('media/testfam/extra.svg'), { headers: { Cookie: pair } });
       assert(extraPhoto.status === 404, 'a file with no photo entry is not served');
+      const hitsBeforeEntry = hits.length;
+      const entered = await request(port, 'POST', '/api/action', {
+        headers: { Cookie: pair },
+        body: { action: 'entry_unlock', payload: {} }
+      });
+      assert(entered.status === 200 && entered.json && entered.json.entry_unlocked === true, 'entry unlock succeeds');
+      assert(hits.length === hitsBeforeEntry, 'entry unlock does not call the webhook');
+      const opened = await request(port, 'GET', '/api/family', { headers: { Cookie: pair } });
+      assert(opened.json && opened.json.entry_unlocked === true, 'entry unlock sticks on the next read');
+      assert(opened.raw.indexOf('Hidden sample bio') !== -1, 'entry unlock returns the full card');
+      const again = await request(port, 'GET', '/api/family', { headers: { Cookie: pair } });
+      assert(again.json && again.json.entry_unlocked === true, 'entry unlock persists for the invite');
+      const shutAfter = await request(port, 'GET', '/api/media?f=' + encodeURIComponent('media/testfam/shut.svg'), { headers: { Cookie: pair } });
+      assert(shutAfter.status === 200 && shutAfter.raw.indexOf('<svg') !== -1, 'entry unlock serves locked photos');
+      const hidAfter = await request(port, 'GET', '/api/media?f=' + encodeURIComponent('media/testfam/hid.svg'), { headers: { Cookie: pair } });
+      assert(hidAfter.status === 200, 'entry unlock serves a locked card photo');
+      const oldAction = await request(port, 'POST', '/api/action', {
+        headers: { Cookie: pair },
+        body: { action: 'unlock_card', payload: { person_id: 'hid' } }
+      });
+      assert(oldAction.status === 422, 'per-card unlock is rejected');
       const wrongKey = crypto.randomBytes(32).toString('hex');
       process.env.FAMILY_DATA_KEY = wrongKey;
       const badKey = await request(port, 'GET', '/api/family', { headers: { Cookie: pair } });
@@ -434,7 +490,7 @@ async function main() {
       if (fs.existsSync(plainPath)) fs.unlinkSync(plainPath);
       if (fs.existsSync(encPath)) fs.unlinkSync(encPath);
       const mediaDir = path.join(familiesDir, 'media', 'testfam');
-      ['open.svg', 'shut.svg', 'extra.svg'].forEach(function (name) {
+      ['open.svg', 'shut.svg', 'hid.svg', 'extra.svg'].forEach(function (name) {
         const file = path.join(mediaDir, name);
         if (fs.existsSync(file)) fs.unlinkSync(file);
       });

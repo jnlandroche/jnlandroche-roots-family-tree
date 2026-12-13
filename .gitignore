@@ -1,3 +1,6 @@
+# Invite entry flags written by the local trial server. Production uses the private blob store.
+trial/data/entry-state.json
+
 # Secrets. Real values live in the host environment, never in git.
 .env
 .env.*

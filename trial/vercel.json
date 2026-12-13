@@ -32,6 +32,7 @@
     { "src": "/data/families/(.*)", "dest": "/api/hidden" },
     { "src": "/trial/data/families/(.*)", "dest": "/api/hidden" },
     { "src": "/invites.json", "dest": "/api/hidden" },
+    { "src": "/data/entry-state.json", "dest": "/api/hidden" },
     { "src": "/api/(.*)", "dest": "/api/$1" },
     { "handle": "filesystem" }
   ]

@@ -3,7 +3,7 @@
   "status": "peek_ready",
   "completion_pct": 42,
   "est_credits_to_complete": 13,
-  "estimate_note": "Proposed formula on this made-up tree: 2×3 locked cards + 1×2 people with photos still locked + 5×1 open wall = 13. Not a real family.",
+  "estimate_note": "Ignored by the page. Credits to finish are 5 times the open walls. This made-up tree has 1 open wall, so the page shows 5, not the old 13. Not a real family.",
   "next_best_action": "The Bookmark line still has an open wall.",
   "meta": {
     "title": "Example family (not real)",

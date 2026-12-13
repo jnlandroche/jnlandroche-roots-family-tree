@@ -26,8 +26,8 @@ For a local server, copy `.env.example` to `.env` in this folder and export the 
 | `GET /robots.txt` | anyone | Disallows all crawlers. Pages also send `noindex`. |
 | `GET` or `POST /api/session` | the invite link | Checks the token and sets an HttpOnly cookie named `trial_session`. `GET` with no token reports the current cookie. |
 | `POST /api/intake` | signed-in invite | Forwards the intake form. |
-| `POST /api/action` | signed-in invite | Forwards an unlock, a research round, a question, an upload, or a book request. |
-| `GET /api/family` | signed-in invite | Returns `data/families/<invite id>.json` for that cookie only. If the file is missing, the status is `researching` and `family` is null. |
+| `POST /api/action` | signed-in invite | Unlocks the whole tree, or forwards a research round, a question, an upload, or a book request. |
+| `GET /api/family` | signed-in invite | Returns that invite's family for the cookie only. Before the tree is unlocked, locked cards are teasers. If the file is missing, the status is `researching` and `family` is null. |
 | `GET /api/family?example=1` | signed-in invite | Returns the labeled example family. It does not replace that invite's file. |
 | `GET /api/media?f=media/<folder>/<file>` | signed-in invite | Serves one photo. The folder is `_example` or that invite's id. |
 | `GET /css`, `/js`, `/assets`, `/data/geo.json`, `/favicon.svg` | anyone | Static shell. No family facts. |
@@ -80,11 +80,11 @@ Put photos in:
 
 `trial/data/families/media/<invite_id>/<file>.jpg`
 
-In the JSON, `src` is `media/<invite_id>/<file>.jpg`. The page loads that through `/api/media` after the family file decrypts. A photo entry with `"locked": true` returns 403. The handler serves a file only when a matching photo entry is not locked. Do not put a real family's photos in `assets/`. Files in `assets/` are public. `/data/families/` is not a public path, including `*.json.enc`.
+In the JSON, `src` is `media/<invite_id>/<file>.jpg`. The page loads that through `/api/media` after the family file decrypts. Before the tree is unlocked, a photo on a locked card, and a photo with `"locked": true`, returns 403. After that invite is entry-unlocked, every photo listed in the family file is served. A file with no photo entry stays 404. Do not put a real family's photos in `assets/`. Files in `assets/` are public. `/data/families/` is not a public path, including `*.json.enc`.
 
 Commit to `main` and push. Vercel redeploys from that commit. Until the encrypted file exists, that invite sees "Your researcher is on it. Your free peek appears here, usually within a day."
 
-`_example.json` is fake and labeled example. The "Look at an example peek" button loads it. Unlocks on that preview stay in memory. They do not spend the real credit ledger and they do not call the webhook.
+`_example.json` is fake and labeled example. The "Look at an example peek" button loads it as a peek. It does not unlock the real invite, spend the real credit ledger, or call the webhook.
 
 Extra keys on the family file are safe. Facts are objects `{ "t", "v", "c", "s", "n" }`. The page shows `v` and a tag from `c` when `c` is `CONFIRMED`, `LIKELY`, `LEAD`, `STORY`, or `SUPERSEDED`. `meta.title` and `meta.subtitle` are the heading when they are set.
 
@@ -114,7 +114,7 @@ The file matches the prototype model for people, photos, bios, places, and sourc
 
 `completion_pct` is a number from 0 to 100. The heirloom book card stays locked under 80 and shows "unlocks at 80%". At 80 or above it shows "$129 proposed, trial: request a proof".
 
-`est_credits_to_complete` is a number you supply. The page prints it beside the percent. It does not recompute it. A useful count is `2 × locked cards + 1 × people who still have locked photos + 5 × open walls`.
+`est_credits_to_complete` may stay in the file. The page ignores it. Credits to finish are `5 ×` the number of open walls, shown beside the percent.
 
 ### Person
 
@@ -124,27 +124,29 @@ People are an object keyed by id.
 | --- | --- |
 | `id`, `name`, `short`, `relation`, `line`, `gen`, `kind`, `years` | Same idea as the prototype. `line` matches a line id. `years` is a display string such as `1928–2014`. |
 | `place` | Id of a place in `places`. The map pin uses that place's latitude and longitude. |
-| `locked` | `true` hides the name, photo, dates, and place. The card shows `teaser.relation`, `teaser.blurb`, and a 2-credit lock. |
+| `locked` | `true` hides the name, photo, dates, and place until the whole tree is unlocked. The peek card shows `teaser.relation`, `teaser.blurb`, and one button: `Unlock your whole tree — $19 (proposed), includes 10 credits`. |
 | `is_living` and `living` | `true` for a living person. The signed-in family sees the Living badge and a diamond pin. |
 | `teaser` | `{ "relation": "Mother's mother", "blurb": "One sentence that does not name them." }` |
-| `bio` | Life story. With `locked: true`, the page reveals it immediately after a 2-credit unlock when `bio` or a fact value is already filled in. |
+| `bio` | Life story. A locked card's bio, facts, and photos are omitted from `GET /api/family` until that invite is entry-unlocked. |
 | `props` | `[ ["Born", "1928, a place"], ["Died", "2014"] ]` |
 | `facts` | `{ "t": "birth", "v": "the fact", "c": "CONFIRMED", "s": "S1", "n": "short note" }`. `c` is `CONFIRMED`, `LIKELY`, `LEAD`, or `STORY`. |
 | `leads`, `stories`, `fun` | Same fact shape. A `LEAD` inside `facts` is still shown as a lead. |
 | `military` | Short service paragraph, when there is one. |
 | `photos` | `{ "src": "media/<invite_id>/file.jpg", "caption": "", "s": "S1", "portrait": true, "doc": false, "locked": false }` |
-| `photos_locked_count` | How many photos stay locked. The card says "1 of X" using this count when it is higher than the locked photo objects. |
+| `photos_locked_count` | Optional leftover count. The page does not sell photos one at a time. |
 | `parents`, `siblings`, `children` | Arrays of person ids. |
 
-If `locked` is true and the bio and facts are still empty, a 2-credit unlock spends the credit, tells the researcher, and the card stays a teaser until you publish the full person.
+Before entry, the family sees the peek: blurred locked cards, and no map, timeline, or walls tab. One checkout step unlocks the whole tree. In this trial that step says `Trial: payment skipped` and completes immediately. It does not charge the credit wallet. The flag is stored for that invite (a private Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, otherwise a local JSON file). A reload or another device with the same invite sees the unlocked tree.
 
-An unlocked person (`locked: false`) shows the bio, facts, sources, and the first unlocked portrait. Remaining photos with `locked: true` cost 1 credit.
+After entry, the page matches the full site: the travel map with places and journeys, every person card with bio, facts, and sources, every listed photo, the timeline, and the open-walls list. Each open wall has `Research this branch — 5 credits`.
+
+An unlocked person (`locked: false`) shows the bio, facts, sources, and unlocked photos during the peek. Photos marked `locked: true` stay out until entry.
 
 ### Places, routes, sources, questions
 
 `places` is an object keyed by id: `name`, `lat`, `lon`, `kind` (`town` or `region`), `people` (ids), `events` (ids). The page projects latitude and longitude. You do not need `x` and `y`.
 
-`journeys`: `id`, `line`, `title`, `who` (person ids), `stops` (place ids), `text`. A route is drawn in the line color when every person in `who` is unlocked. Otherwise it stays grey.
+`journeys`: `id`, `line`, `title`, `who` (person ids), `stops` (place ids), `text`. After entry, a route is drawn in the line color. The map itself is hidden during the peek.
 
 `events`: `id`, `person`, `type`, `year`, `when`, `text`, `place`, `c`, `s`, `line`. A place card lists an event only when that person is unlocked.
 
@@ -154,24 +156,27 @@ An unlocked person (`locked: false`) shows the bio, facts, sources, and the firs
 
 `qa`: `id`, `question`, `answer` (string or null while waiting), `asked_at`, `answered_at`.
 
-The map shows unlocked people only. Living people use a diamond. People who have died use a circle.
+After entry, the map shows every person. Living people use a diamond. People who have died use a circle.
 
 ## Credits
 
-The wallet starts at 30 trial credits on that phone, under the key `rootsTrial.v1.<invite id>.ledger`. The banner says "Trial mode: credits are free".
+Prices on the page are proposed. The tree unlock copy is `$19 (proposed), includes 10 credits`. The book stays `$129 proposed, trial: request a proof` at 80% or above, and `unlocks at 80%` below that.
+
+The wallet still starts at 30 test credits on that phone, under the key `rootsTrial.v1.<invite id>.ledger`. The banner says `Trial: payment skipped`. Those 30 credits are the test balance. They are not reset to the 10 credits named in the proposed price.
+
+Credits are spent only on research. The button is `Research this branch — 5 credits`. The first time someone clicks it before entry, the same checkout runs, the tree unlocks, and then the research webhook fires. Later clicks only send the research round.
 
 | Action | Cost | Webhook `action` | Payload |
 | --- | --- | --- | --- |
-| Unlock a person card | 2 | `unlock_card` | `{ "person_id" }` |
-| Unlock remaining photos | 1 | `unlock_photos` | `{ "person_id" }` |
-| Research a line | 5 | `research_round` | `{ "line_id" }` |
+| Unlock the whole tree | 0 (proposed $19, skipped in trial) | none (`entry_unlock` is saved, not forwarded) | `{}` |
+| Research a branch | 5 | `research_round` | `{ "line_id" }` |
 | Question | 0 | `question` | `{ "text" }` |
 | Upload | 0 | `upload` | `{ "filename", "content_type", "caption", "data_base64" }` |
 | Book proof | 0 | `book_request` | `{ "completion_pct", "note" }` |
 
-The browser refuses a spend it cannot afford, and it does not charge twice for the same id. The spend is saved only after the webhook accepts the POST. If the full card or the locked photos are already in the JSON, the page reveals them. If they are not, it says "Requested, your researcher will add it".
+`unlock_card` and `unlock_photos` are rejected. The browser refuses a research round it cannot afford, and it does not charge twice for the same line id. The spend is saved only after the webhook accepts the POST. The page then says "Requested, your researcher will add it". New finds you publish are already unlocked.
 
-There is no server-side balance. This trial has no database. The ledger is on the device.
+There is no server-side credit balance. The ledger stays on the device. The entry-unlocked flag does not. It is stored for the invite id only, as `{ "entry_unlocked": true, "at": "<ISO time>" }`, with no family facts in that record.
 
 ## What the webhook receives
 

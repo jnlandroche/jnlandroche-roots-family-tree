@@ -11,13 +11,13 @@ const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 const ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
 const SIDES = new Set(['maternal', 'paternal', 'either', 'unsure']);
 const ACTIONS = new Set([
-  'unlock_card',
-  'unlock_photos',
+  'entry_unlock',
   'research_round',
   'question',
   'upload',
   'book_request'
 ]);
+const ENTRY_BLOB = 'trial-entry-state.json';
 const MEDIA_TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -384,7 +384,6 @@ function validateAction(body) {
   const payload = body && body.payload;
   if (!ACTIONS.has(action)) return 'Unknown action.';
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return 'Missing details.';
-  if ((action === 'unlock_card' || action === 'unlock_photos') && !isShortId(payload.person_id)) return 'Missing person.';
   if (action === 'research_round') {
     if (typeof payload.line_id !== 'string' || !payload.line_id.trim() || payload.line_id.length > 80) return 'Missing line.';
   }
@@ -417,8 +416,117 @@ async function handleAction(req, res) {
     const status = problem.indexOf('4 MB') !== -1 ? 413 : 422;
     return send(res, status, { ok: false, error: status === 413 ? 'too_large' : 'validation', message: problem });
   }
+  if (body.action === 'entry_unlock' || body.action === 'research_round') {
+    try {
+      await markEntry(session.id);
+    } catch (err) {
+      console.error('trial entry state failed');
+      return send(res, 500, { ok: false, error: 'entry_state', message: 'Could not save the unlock. Try again.' });
+    }
+  }
+  if (body.action === 'entry_unlock') {
+    return send(res, 200, { ok: true, entry_unlocked: true });
+  }
   await postWebhook(envelope(session.id, body.action, body.payload));
-  return send(res, 200, { ok: true });
+  return send(res, 200, { ok: true, entry_unlocked: body.action === 'research_round' ? true : undefined });
+}
+
+function entryFile() {
+  if (process.env.ENTRY_STATE_PATH) return process.env.ENTRY_STATE_PATH;
+  return path.join(projectRoot(), 'data', 'entry-state.json');
+}
+
+function emptyEntryMap() {
+  return {};
+}
+
+function entryRowOpen(map, id) {
+  const row = map && map[id];
+  return !!(row && row.entry_unlocked === true);
+}
+
+let entryMemory = null;
+
+function blobApi() {
+  return require('@vercel/blob');
+}
+
+async function readEntryBlob() {
+  const blob = blobApi();
+  const found = await blob.list({ prefix: ENTRY_BLOB, limit: 10 });
+  const item = (found.blobs || []).filter(function (row) { return row.pathname === ENTRY_BLOB; })[0];
+  if (!item) return emptyEntryMap();
+  const download = item.downloadUrl || item.url;
+  const res = await fetch(download, {
+    headers: { authorization: 'Bearer ' + process.env.BLOB_READ_WRITE_TOKEN },
+    cache: 'no-store'
+  });
+  if (res.status === 404) return emptyEntryMap();
+  if (!res.ok) throw new Error('entry_store_failed');
+  const data = await res.json();
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return emptyEntryMap();
+  return data;
+}
+
+async function writeEntryBlob(map) {
+  const blob = blobApi();
+  await blob.put(ENTRY_BLOB, JSON.stringify(map), {
+    access: 'public',
+    allowOverwrite: true,
+    addRandomSuffix: false,
+    contentType: 'application/json',
+    cacheControlMaxAge: 60
+  });
+}
+
+function readEntryFile() {
+  try {
+    const data = JSON.parse(fs.readFileSync(entryFile(), 'utf8'));
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return emptyEntryMap();
+    return data;
+  } catch (err) {
+    return emptyEntryMap();
+  }
+}
+
+function writeEntryFile(map) {
+  const file = entryFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(map));
+  fs.renameSync(tmp, file);
+}
+
+async function readEntryMap() {
+  const fresh = process.env.BLOB_READ_WRITE_TOKEN ? await readEntryBlob() : readEntryFile();
+  const merged = Object.assign({}, fresh, entryMemory || {});
+  entryMemory = merged;
+  return merged;
+}
+
+async function writeEntryMap(map) {
+  if (process.env.BLOB_READ_WRITE_TOKEN) await writeEntryBlob(map);
+  else writeEntryFile(map);
+  entryMemory = map;
+}
+
+async function entryUnlocked(id) {
+  try {
+    return entryRowOpen(await readEntryMap(), id);
+  } catch (err) {
+    console.error('trial entry state failed');
+    return false;
+  }
+}
+
+async function markEntry(id) {
+  if (!ID_RE.test(id)) throw new Error('entry_store_failed');
+  const map = Object.assign({}, await readEntryMap());
+  if (!entryRowOpen(map, id)) {
+    map[id] = { entry_unlocked: true, at: new Date().toISOString() };
+    await writeEntryMap(map);
+  }
+  return true;
 }
 
 function familyKeyBuffer() {
@@ -487,6 +595,38 @@ function readJsonFile(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
+function presentFamily(family, entryOpen) {
+  const copy = JSON.parse(JSON.stringify(family));
+  copy.entry_unlocked = entryOpen === true;
+  if (entryOpen) return copy;
+  const people = copy.people && typeof copy.people === 'object' && !Array.isArray(copy.people) ? copy.people : {};
+  const lockedIds = {};
+  Object.keys(people).forEach(function (id) {
+    const person = people[id];
+    if (!person || typeof person !== 'object' || Array.isArray(person)) return;
+    if (person.locked !== true) {
+      if (Array.isArray(person.photos)) {
+        person.photos = person.photos.filter(function (ph) { return ph && ph.locked !== true; });
+      }
+      return;
+    }
+    lockedIds[person.id || id] = 1;
+    lockedIds[id] = 1;
+    const teaser = person.teaser && typeof person.teaser === 'object' && !Array.isArray(person.teaser)
+      ? { relation: person.teaser.relation, blurb: person.teaser.blurb }
+      : undefined;
+    const next = { id: person.id || id, locked: true };
+    if (typeof person.line === 'string') next.line = person.line;
+    if (person.gen != null) next.gen = person.gen;
+    if (teaser) next.teaser = teaser;
+    people[id] = next;
+  });
+  if (Array.isArray(copy.events)) {
+    copy.events = copy.events.filter(function (ev) { return ev && !lockedIds[ev.person]; });
+  }
+  return copy;
+}
+
 async function handleFamily(req, res) {
   if (req.method !== 'GET') {
     return send(res, 405, { ok: false, error: 'method', message: 'Use GET.' });
@@ -499,39 +639,47 @@ async function handleFamily(req, res) {
     if (!fs.existsSync(example)) {
       return send(res, 404, { ok: false, error: 'not_found', message: 'The example family is missing.' });
     }
-    const family = readJsonFile(example);
-    return send(res, 200, { ok: true, example: true, status: family.status || 'peek_ready', family: family });
+    const family = presentFamily(readJsonFile(example), false);
+    return send(res, 200, { ok: true, example: true, entry_unlocked: false, status: family.status || 'peek_ready', family: family });
   }
+  const entryOpen = await entryUnlocked(session.id);
   const family = loadInviteFamily(session.id);
   if (!family) {
-    return send(res, 200, { ok: true, status: 'researching', family: null });
+    return send(res, 200, { ok: true, status: 'researching', entry_unlocked: entryOpen, family: null });
   }
-  return send(res, 200, { ok: true, status: family.status || 'peek_ready', family: family });
+  return send(res, 200, {
+    ok: true,
+    entry_unlocked: entryOpen,
+    status: family.status || 'peek_ready',
+    family: presentFamily(family, entryOpen)
+  });
 }
 
 function photoPathKey(src) {
   return String(src || '').replace(/^\/+/, '').replace(/^media\//, '');
 }
 
-function photoAccess(family, rel) {
+function photoGate(family, rel, entryOpen) {
   const want = photoPathKey(rel);
   const people = family && family.people && typeof family.people === 'object' && !Array.isArray(family.people) ? family.people : null;
   if (!want || !people) return 'absent';
-  let unlocked = false;
-  let locked = false;
+  let listed = false;
+  let open = false;
   Object.keys(people).forEach(function (id) {
     const person = people[id];
     const photos = person && Array.isArray(person.photos) ? person.photos : [];
     photos.forEach(function (ph) {
       if (!ph || typeof ph !== 'object' || Array.isArray(ph)) return;
       if (photoPathKey(ph.src) !== want) return;
-      if (ph.locked === true) locked = true;
-      else unlocked = true;
+      listed = true;
+      const cardLocked = !!(person && person.locked === true);
+      const photoLocked = ph.locked === true;
+      if (entryOpen || (!cardLocked && !photoLocked)) open = true;
     });
   });
-  if (unlocked) return 'open';
-  if (locked) return 'locked';
-  return 'absent';
+  if (!listed) return 'absent';
+  if (!open) return 'locked';
+  return 'open';
 }
 
 function loadExampleFamily() {
@@ -583,7 +731,8 @@ async function handleMedia(req, res) {
   if (!family) {
     return send(res, 404, { ok: false, error: 'not_found', message: 'That photo is not on file.' });
   }
-  const access = photoAccess(family, rel);
+  const entryOpen = folder === '_example' ? false : await entryUnlocked(session.id);
+  const access = photoGate(family, rel, entryOpen);
   if (access === 'locked') {
     return send(res, 403, { ok: false, error: 'locked', message: 'That photo is still locked.' });
   }

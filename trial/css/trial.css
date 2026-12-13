@@ -128,7 +128,12 @@ fieldset.group {
 .rowbtns .ibtn { width: auto; flex: 1; min-width: 140px; }
 button.ibtn:disabled { opacity: .55; cursor: default; }
 
+.pcard.locked { aspect-ratio: auto; min-height: 280px; }
 .pcard.locked .ph { filter: blur(14px) saturate(.5); transform: scale(1.12); }
+.treecta { position: relative; z-index: 3; margin: 0 12px 12px; white-space: normal; text-align: left; line-height: 1.3; height: auto; min-height: 44px; padding: 10px 12px; }
+.vrow { display: block; width: 100%; text-align: left; background: transparent; color: inherit; border: 0; border-bottom: 1px solid var(--line); padding: 12px 0; cursor: pointer; font: inherit; }
+.vrow b { color: var(--gold); margin-right: 8px; }
+.vrow p { margin: 4px 0 0; color: var(--ink2); }
 .pcard.locked:hover { transform: translateY(-4px) rotate(0); }
 .lockpill {
   position: absolute;
