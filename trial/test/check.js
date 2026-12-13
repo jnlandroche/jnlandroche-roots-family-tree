@@ -329,6 +329,9 @@ async function main() {
     assert(mediaOn.status === 200, 'example portrait is served to a signed-in invite');
     assert(/image\/svg\+xml/.test(mediaOn.headers['content-type'] || ''), 'portrait content type');
     assert(mediaOn.raw.indexOf('<svg') !== -1, 'portrait body is svg');
+    const lockedPhoto = await request(port, 'GET', '/api/media?f=' + encodeURIComponent('media/_example/june-2.svg'), { headers: { Cookie: pair } });
+    assert(lockedPhoto.status === 403, 'locked example photo is 403, got ' + lockedPhoto.status);
+    assert(lockedPhoto.raw.indexOf('<svg') === -1, 'locked example photo body is not the file');
     const traversal = await request(port, 'GET', '/api/media?f=' + encodeURIComponent('media/_example/../../invites.json'), { headers: { Cookie: pair } });
     assert(traversal.status === 404, 'media traversal is rejected');
 
@@ -368,7 +371,10 @@ async function main() {
           fun: [{ t: 'note', v: 'A sample aside', c: 'LIKELY' }],
           parents: [],
           children: [],
-          photos: []
+          photos: [
+            { src: 'media/testfam/open.svg', locked: false },
+            { src: 'media/testfam/shut.svg', locked: true }
+          ]
         }
       },
       places: {},
@@ -397,6 +403,18 @@ async function main() {
       assert(loaded.json.family.meta.title !== 'PLAINTEXT SHOULD NOT LOAD', 'plaintext family file is ignored');
       assert(loaded.json.family.people.pat.facts[0].c === 'CONFIRMED' && loaded.json.family.people.pat.facts[0].v === 'A sample fact', 'fact objects round-trip');
       assert(loaded.json.status === 'peek_ready', 'status comes from the ciphertext');
+      const mediaDir = path.join(familiesDir, 'media', 'testfam');
+      fs.mkdirSync(mediaDir, { recursive: true });
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
+      fs.writeFileSync(path.join(mediaDir, 'open.svg'), svg);
+      fs.writeFileSync(path.join(mediaDir, 'shut.svg'), svg);
+      fs.writeFileSync(path.join(mediaDir, 'extra.svg'), svg);
+      const openPhoto = await request(port, 'GET', '/api/media?f=' + encodeURIComponent('media/testfam/open.svg'), { headers: { Cookie: pair } });
+      assert(openPhoto.status === 200 && openPhoto.raw.indexOf('<svg') !== -1, 'unlocked encrypted-family photo is served');
+      const shutPhoto = await request(port, 'GET', '/api/media?f=' + encodeURIComponent('media/testfam/shut.svg'), { headers: { Cookie: pair } });
+      assert(shutPhoto.status === 403 && shutPhoto.raw.indexOf('<svg') === -1, 'locked encrypted-family photo is 403');
+      const extraPhoto = await request(port, 'GET', '/api/media?f=' + encodeURIComponent('media/testfam/extra.svg'), { headers: { Cookie: pair } });
+      assert(extraPhoto.status === 404, 'a file with no photo entry is not served');
       const wrongKey = crypto.randomBytes(32).toString('hex');
       process.env.FAMILY_DATA_KEY = wrongKey;
       const badKey = await request(port, 'GET', '/api/family', { headers: { Cookie: pair } });
@@ -415,6 +433,12 @@ async function main() {
       delete process.env.FAMILY_DATA_KEY;
       if (fs.existsSync(plainPath)) fs.unlinkSync(plainPath);
       if (fs.existsSync(encPath)) fs.unlinkSync(encPath);
+      const mediaDir = path.join(familiesDir, 'media', 'testfam');
+      ['open.svg', 'shut.svg', 'extra.svg'].forEach(function (name) {
+        const file = path.join(mediaDir, name);
+        if (fs.existsSync(file)) fs.unlinkSync(file);
+      });
+      if (fs.existsSync(mediaDir)) fs.rmdirSync(mediaDir);
     }
     const geo = await request(port, 'GET', '/data/geo.json');
     assert(geo.status === 200 && geo.raw[0] === '{', 'map geography is static');

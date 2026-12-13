@@ -509,6 +509,44 @@ async function handleFamily(req, res) {
   return send(res, 200, { ok: true, status: family.status || 'peek_ready', family: family });
 }
 
+function photoPathKey(src) {
+  return String(src || '').replace(/^\/+/, '').replace(/^media\//, '');
+}
+
+function photoAccess(family, rel) {
+  const want = photoPathKey(rel);
+  const people = family && family.people && typeof family.people === 'object' && !Array.isArray(family.people) ? family.people : null;
+  if (!want || !people) return 'absent';
+  let unlocked = false;
+  let locked = false;
+  Object.keys(people).forEach(function (id) {
+    const person = people[id];
+    const photos = person && Array.isArray(person.photos) ? person.photos : [];
+    photos.forEach(function (ph) {
+      if (!ph || typeof ph !== 'object' || Array.isArray(ph)) return;
+      if (photoPathKey(ph.src) !== want) return;
+      if (ph.locked === true) locked = true;
+      else unlocked = true;
+    });
+  });
+  if (unlocked) return 'open';
+  if (locked) return 'locked';
+  return 'absent';
+}
+
+function loadExampleFamily() {
+  const example = path.join(familiesDir(), '_example.json');
+  if (!fs.existsSync(example)) return null;
+  try {
+    const family = readJsonFile(example);
+    if (!family || typeof family !== 'object' || Array.isArray(family)) return null;
+    return family;
+  } catch (err) {
+    console.error('trial example family unreadable');
+    return null;
+  }
+}
+
 function resolveMedia(rel, inviteId) {
   const cleaned = String(rel || '').replace(/^\/+/, '').replace(/^media\//, '');
   if (!cleaned || cleaned.indexOf('..') !== -1 || cleaned.indexOf('\\') !== -1) return null;
@@ -540,8 +578,16 @@ async function handleMedia(req, res) {
   if (!file || !fs.existsSync(file)) {
     return send(res, 404, { ok: false, error: 'not_found', message: 'That photo is not on file.' });
   }
-  const folder = String(rel || '').replace(/^\/+/, '').replace(/^media\//, '').split('/').filter(Boolean)[0];
-  if (folder !== '_example' && !loadInviteFamily(session.id)) {
+  const folder = photoPathKey(rel).split('/').filter(Boolean)[0];
+  const family = folder === '_example' ? loadExampleFamily() : loadInviteFamily(session.id);
+  if (!family) {
+    return send(res, 404, { ok: false, error: 'not_found', message: 'That photo is not on file.' });
+  }
+  const access = photoAccess(family, rel);
+  if (access === 'locked') {
+    return send(res, 403, { ok: false, error: 'locked', message: 'That photo is still locked.' });
+  }
+  if (access !== 'open') {
     return send(res, 404, { ok: false, error: 'not_found', message: 'That photo is not on file.' });
   }
   const ext = path.extname(file).toLowerCase();

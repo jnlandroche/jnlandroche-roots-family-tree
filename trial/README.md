@@ -80,7 +80,7 @@ Put photos in:
 
 `trial/data/families/media/<invite_id>/<file>.jpg`
 
-In the JSON, `src` is `media/<invite_id>/<file>.jpg`. The page loads that through `/api/media` after the family file decrypts. Do not put a real family's photos in `assets/`. Files in `assets/` are public. `/data/families/` is not a public path, including `*.json.enc`.
+In the JSON, `src` is `media/<invite_id>/<file>.jpg`. The page loads that through `/api/media` after the family file decrypts. A photo entry with `"locked": true` returns 403. The handler serves a file only when a matching photo entry is not locked. Do not put a real family's photos in `assets/`. Files in `assets/` are public. `/data/families/` is not a public path, including `*.json.enc`.
 
 Commit to `main` and push. Vercel redeploys from that commit. Until the encrypted file exists, that invite sees "Your researcher is on it. Your free peek appears here, usually within a day."
 
