@@ -5,10 +5,15 @@ html.flow body main { position: relative; inset: auto; min-height: 100vh; paddin
 body.flow .bottombar { display: none !important; }
 body.site #main, body.site .trialstrip { display: none !important; }
 body.site { --stripH: 0px; }
-.brand { flex: 1; min-width: 0; }
-.bt { min-width: 0; }
-.bt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats { flex: none; }
+@media (min-width: 861px) {
+  body.site .bt b { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.site .tabs a { white-space: nowrap; padding: 7px 9px; font-size: 13px; }
+  body.site .stats { gap: 14px; }
+}
+@media (min-width: 861px) and (max-width: 1440px) {
+  body.site .stat:nth-child(n+5) { display: none; }
+}
 body.app { --stripH: 78px; }
 .trialstrip { display: none; }
 body.app .trialstrip {
@@ -262,6 +267,9 @@ button.ibtn:disabled { opacity: .55; cursor: default; }
 .backlink { margin-top: 8px; }
 body.app .zoom { left: 16px; right: auto; top: calc(var(--topH) + var(--stripH) + 16px); transform: none; }
 @media (max-width: 860px) {
+  .brand { flex: 1; min-width: 0; }
+  .bt { min-width: 0; }
+  .bt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   body.app .stats, body.site .stats { display: flex !important; }
   body.app .stat:nth-child(n+2), body.site .stat:nth-child(n+2) { display: none !important; }
   body.app .vtl { padding-left: 54px; overflow: visible; }
