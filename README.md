@@ -2,7 +2,7 @@
 
 Starting repo for a consumer family-tree product. A person gets a free peek at a few ancestor cards and a partial travel map, can buy a cheap entry tier, then spends credits to finish the tree. The printed heirloom book is the last sale. Every price in the spec is **proposed** until Jeff Landroche locks it.
 
-This commit is a seed. The product app is not built. The Landroche map under `prototype/` is the reference UI: person cards with bios, photos, and the travel map.
+The first private trial lives in `trial/`. It is invite-only, has no database, and takes no payment. Read `trial/README.md` for the Vercel root, the family JSON file, and how a result is published. The Landroche map under `prototype/` stays the reference UI.
 
 Jeff will share this repo with Claude. Read the docs below before writing product code.
 
@@ -40,8 +40,9 @@ Card photos used by the UI are files under `prototype/landroche-map/assets/`. So
 │   ├── SPEC.md                 product plan, prices, MVP checks, privacy, licensing
 │   ├── ARCHITECTURE.md         recommended stack and data model
 │   └── AGENT-INTEGRATION.md    Product Lead webhook and results API
-└── prototype/
-    └── landroche-map/          static Landroche trial site, no build
+├── prototype/
+│   └── landroche-map/          static Landroche reference site, no build
+└── trial/                      private invite trial (Vercel root directory)
 ```
 
 ## Start here (coding agent)
@@ -50,8 +51,8 @@ Card photos used by the UI are files under `prototype/landroche-map/assets/`. So
 2. Read `docs/ARCHITECTURE.md` before adding a framework, database, or payment code. The recommended stack is Vercel, Supabase, and Stripe, because Jeff already uses Vercel and Supabase.
 3. Read `docs/AGENT-INTEGRATION.md` before anything that talks to a bot. After intake or checkout, the app notifies Jeff's Grok Bot **Product Lead**. That bot runs follow-up questions, queues research to the **Roots** bot, and writes results back through the ingest API.
 4. Use `prototype/landroche-map/` for look and layout: the person card, the photos, and the places map. For a sales page, take only deceased people from it. The Landroche trial site stays as copied. Living-relative rules apply to new customer accounts and the sales page, not as a rewrite of this prototype.
-5. Do not build the app until asked. This seed stops at the prototype, the docs, and the env-var names.
-6. Never commit secrets or API keys. Copy `.env.example` to `.env` and fill it locally. `.gitignore` already excludes `.env`.
+5. The Phase 0 app is `trial/`. Follow `trial/README.md`. Do not add Stripe, Supabase, or a public sales page in that folder. Later product work still follows `docs/ARCHITECTURE.md`.
+6. Never commit secrets or API keys. Copy `.env.example` to `.env` and fill it locally. `.gitignore` already excludes `.env`. The trial has its own `trial/.env.example`.
 
 ## What the prototype contains
 

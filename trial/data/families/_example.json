@@ -1,0 +1,357 @@
+{
+  "example": true,
+  "status": "peek_ready",
+  "completion_pct": 42,
+  "est_credits_to_complete": 13,
+  "estimate_note": "Proposed formula on this made-up tree: 2×3 locked cards + 1×2 people with photos still locked + 5×1 open wall = 13. Not a real family.",
+  "next_best_action": "The Bookmark line still has an open wall.",
+  "meta": {
+    "title": "Example family (not real)",
+    "subtitle": "Made-up people so the trial screens can be tried. Not your family.",
+    "updated": "2026-12-13",
+    "proband_id": "jordan"
+  },
+  "lines": [
+    { "id": "core", "label": "You", "color": "#c9a45c" },
+    { "id": "sample", "label": "Sample · father's side", "color": "#6f86a6" },
+    { "id": "bookmark", "label": "Bookmark · mother's side", "color": "#8a6d8c" }
+  ],
+  "people": {
+    "jordan": {
+      "id": "jordan",
+      "name": "Jordan Sample",
+      "short": "Jordan",
+      "relation": "you",
+      "line": "core",
+      "gen": 0,
+      "kind": "self",
+      "years": "1991–",
+      "place": "faketown",
+      "is_living": true,
+      "living": true,
+      "locked": false,
+      "teaser": { "relation": "You", "blurb": "The person who opened this example trial." },
+      "bio": "EXAMPLE, not a real person. Jordan Sample is the made-up starting point for this trial preview, born in the invented town of Faketown. The card, the photo count, and the map pin are here so a signed-in family can see what a living person looks like.",
+      "props": [["Born", "1991, Faketown (example)"], ["Lives", "Faketown, on this private trial"]],
+      "facts": [
+        { "t": "birth", "v": "1991 in Faketown, an invented place", "c": "LIKELY", "s": "S1", "n": "Example only. Not a record of a real person." }
+      ],
+      "photos": [
+        { "src": "media/_example/jordan.svg", "caption": "Example portrait of Jordan Sample. Not a photograph.", "s": "S1", "portrait": true, "doc": false, "locked": false },
+        { "src": "media/_example/jordan-2.svg", "caption": "Example second image for Jordan. Not a photograph.", "s": "S1", "portrait": false, "doc": false, "locked": true }
+      ],
+      "photos_locked_count": 1,
+      "parents": ["june", "robin"],
+      "siblings": ["riley"]
+    },
+    "riley": {
+      "id": "riley",
+      "name": "Riley Sample",
+      "short": "Riley",
+      "relation": "younger sibling",
+      "line": "core",
+      "gen": 0,
+      "kind": "sibling",
+      "years": "1994–",
+      "place": "faketown",
+      "is_living": true,
+      "living": true,
+      "locked": false,
+      "teaser": { "relation": "Younger sibling", "blurb": "Living, and visible on this private trial." },
+      "bio": "EXAMPLE, not a real person. Riley Sample is a made-up younger sibling who lives in Faketown. Signed-in family can see the full name, with a Living badge and a diamond pin on the map.",
+      "props": [["Born", "1994, Faketown (example)"]],
+      "facts": [
+        { "t": "birth", "v": "1994 in Faketown, invented", "c": "LIKELY", "s": "S1", "n": "Example only." }
+      ],
+      "photos": [
+        { "src": "media/_example/riley.svg", "caption": "Example portrait of Riley Sample. Not a photograph.", "s": "S1", "portrait": true, "doc": false, "locked": false }
+      ],
+      "photos_locked_count": 0,
+      "parents": ["june", "robin"]
+    },
+    "june": {
+      "id": "june",
+      "name": "June Sample (née Bookmark)",
+      "short": "June Sample",
+      "relation": "mother",
+      "line": "bookmark",
+      "gen": 1,
+      "kind": "ancestor",
+      "years": "1928–2014",
+      "place": "harbor",
+      "is_living": false,
+      "living": false,
+      "locked": false,
+      "teaser": { "relation": "Mother", "blurb": "Born in the invented harbor town." },
+      "bio": "EXAMPLE, not a real person. June Bookmark was born in Sample Harbor in this made-up story and later married Robin Sample. She worked in a mill that never existed, raised two example children in Faketown, and died in 2014, still inside the example. None of these sentences are about a real family.",
+      "props": [
+        ["Born", "12 March 1928, Sample Harbor (example)"],
+        ["Died", "2014, Faketown (example)"],
+        ["Married", "Robin Sample, 1948 (example)"]
+      ],
+      "facts": [
+        { "t": "birth", "v": "12 March 1928, Sample Harbor, an invented town", "c": "CONFIRMED", "s": "S1", "n": "Example town register, not a real record." },
+        { "t": "marriage", "v": "Married Robin Sample in 1948, in the example", "c": "LIKELY", "s": "S2", "n": "One example source, not double-checked because it is fiction." },
+        { "t": "death", "v": "Died in 2014 in Faketown, in the example", "c": "CONFIRMED", "s": "S2", "n": "Example only." }
+      ],
+      "leads": [
+        { "t": "nickname", "v": "A family story calls her Junie. That is a lead in this example, not a proven fact.", "c": "LEAD", "s": "S2", "n": "Told as an example. Do not treat it as fact." }
+      ],
+      "fun": [
+        { "v": "EXAMPLE: the made-up family says June kept a boat named the Maybe. There is no such boat.", "c": "LEAD" }
+      ],
+      "photos": [
+        { "src": "media/_example/june.svg", "caption": "Example portrait of June Sample. Not a photograph.", "s": "S1", "portrait": true, "doc": false, "locked": false },
+        { "src": "media/_example/june-2.svg", "caption": "Example harbor image. Not a photograph.", "s": "S1", "portrait": false, "doc": false, "locked": true },
+        { "src": "media/_example/june-3.svg", "caption": "Example clipping. Not a real document.", "s": "S2", "portrait": false, "doc": true, "locked": true }
+      ],
+      "photos_locked_count": 2,
+      "parents": ["mae", "lee"],
+      "children": ["jordan", "riley"]
+    },
+    "robin": {
+      "id": "robin",
+      "name": "Robin Sample",
+      "short": "Robin Sample",
+      "relation": "father",
+      "line": "sample",
+      "gen": 1,
+      "kind": "ancestor",
+      "years": "1926–2009",
+      "place": "faketown",
+      "is_living": false,
+      "living": false,
+      "locked": false,
+      "teaser": { "relation": "Father", "blurb": "An example father with a made-up service line." },
+      "bio": "EXAMPLE, not a real person. Robin Sample was born in Faketown in this story and married June Bookmark in 1948. The example gives Robin a spell in a fictional unit called the Example Guard. That service is invented so the military field has somewhere to show. Robin died in 2009, inside the example.",
+      "military": "EXAMPLE ONLY. Example Guard, a unit that does not exist, 1944–1946. Not a real service record.",
+      "props": [
+        ["Born", "1926, Faketown (example)"],
+        ["Died", "2009, Faketown (example)"],
+        ["Military", "Example Guard, 1944–1946 (invented)"]
+      ],
+      "facts": [
+        { "t": "birth", "v": "1926, Faketown, invented", "c": "CONFIRMED", "s": "S1", "n": "Example register." },
+        { "t": "military", "v": "Example Guard, 1944–1946. This unit is fictional.", "c": "LIKELY", "s": "S2", "n": "Marked likely because the example says so. It is still fiction." }
+      ],
+      "photos": [
+        { "src": "media/_example/robin.svg", "caption": "Example portrait of Robin Sample. Not a photograph.", "s": "S1", "portrait": true, "doc": false, "locked": false }
+      ],
+      "photos_locked_count": 0,
+      "parents": ["ida", "charles"],
+      "children": ["jordan", "riley"]
+    },
+    "ida": {
+      "id": "ida",
+      "name": "Ida Sample (née North)",
+      "short": "Ida Sample",
+      "relation": "father's mother",
+      "line": "sample",
+      "gen": 2,
+      "kind": "ancestor",
+      "years": "1901–1988",
+      "place": "harbor",
+      "is_living": false,
+      "living": false,
+      "locked": false,
+      "teaser": { "relation": "Father's mother", "blurb": "An example grandmother who 'arrived' at Sample Harbor." },
+      "bio": "EXAMPLE, not a real person. Ida North is a made-up grandmother. In the story she left an invented coast in Ireland and stepped ashore at Sample Harbor in 1908, then raised Robin's line. The crossing is here so the map has a route. It is not an immigration record.",
+      "props": [
+        ["Born", "1901, Example Coast (invented)"],
+        ["Died", "1988, Sample Harbor (example)"],
+        ["Immigration", "Story says 1908, Sample Harbor. Example only."]
+      ],
+      "facts": [
+        { "t": "immigration", "v": "A made-up 1908 landing at Sample Harbor", "c": "LEAD", "s": "S2", "n": "Family story inside the example. Not proof." },
+        { "t": "death", "v": "1988, Sample Harbor, example", "c": "LIKELY", "s": "S1", "n": "Example only." }
+      ],
+      "photos": [
+        { "src": "media/_example/ida.svg", "caption": "Example portrait of Ida Sample. Not a photograph.", "s": "S1", "portrait": true, "doc": false, "locked": false }
+      ],
+      "photos_locked_count": 0,
+      "children": ["robin"]
+    },
+    "mae": {
+      "id": "mae",
+      "name": "Mae Bookmark",
+      "short": "Mae Bookmark",
+      "relation": "mother's mother",
+      "line": "bookmark",
+      "gen": 2,
+      "kind": "ancestor",
+      "years": "1899–1979",
+      "place": "bookmark",
+      "is_living": false,
+      "living": false,
+      "locked": true,
+      "teaser": {
+        "relation": "Mother's mother",
+        "blurb": "A mill town on your mother's side. Example only. This card is locked."
+      },
+      "bio": "EXAMPLE, not a real person. Mae Bookmark is the made-up mother's mother, born in the invented mill town of Bookmark. Unlocking this card reveals the full example story, the portrait, and the sources, because the data is already in the file. She is not a real ancestor.",
+      "props": [
+        ["Born", "1899, Bookmark (example mill town)"],
+        ["Died", "1979, Sample Harbor (example)"]
+      ],
+      "facts": [
+        { "t": "birth", "v": "1899 in Bookmark, a town that does not exist", "c": "CONFIRMED", "s": "S1", "n": "Example register." },
+        { "t": "death", "v": "1979, Sample Harbor, example", "c": "LIKELY", "s": "S2", "n": "Example only." }
+      ],
+      "photos": [
+        { "src": "media/_example/mae.svg", "caption": "Example portrait of Mae Bookmark. Not a photograph.", "s": "S1", "portrait": true, "doc": false, "locked": false }
+      ],
+      "photos_locked_count": 0,
+      "children": ["june"]
+    },
+    "lee": {
+      "id": "lee",
+      "name": "Lee Placeholder",
+      "short": "Lee Placeholder",
+      "relation": "mother's father",
+      "line": "bookmark",
+      "gen": 2,
+      "kind": "ancestor",
+      "years": "",
+      "place": "bookmark",
+      "is_living": false,
+      "living": false,
+      "locked": true,
+      "teaser": {
+        "relation": "Mother's father",
+        "blurb": "Only a gap so far. Example only. Nothing sourced yet."
+      },
+      "photos": [],
+      "photos_locked_count": 0
+    },
+    "charles": {
+      "id": "charles",
+      "name": "Charles Placeholder",
+      "short": "Charles Placeholder",
+      "relation": "father's father",
+      "line": "sample",
+      "gen": 2,
+      "kind": "ancestor",
+      "years": "",
+      "is_living": false,
+      "living": false,
+      "locked": true,
+      "teaser": {
+        "relation": "Father's father",
+        "blurb": "A surname-sized gap on the father's side. Example only."
+      },
+      "photos": [],
+      "photos_locked_count": 0
+    }
+  },
+  "places": {
+    "faketown": {
+      "id": "faketown",
+      "name": "Faketown",
+      "lat": 43.7,
+      "lon": -71.63,
+      "kind": "town",
+      "people": ["jordan", "riley", "robin"],
+      "events": ["e-jordan", "e-robin"]
+    },
+    "harbor": {
+      "id": "harbor",
+      "name": "Sample Harbor",
+      "lat": 43.66,
+      "lon": -70.25,
+      "kind": "town",
+      "people": ["june", "ida"],
+      "events": ["e-june", "e-ida"]
+    },
+    "bookmark": {
+      "id": "bookmark",
+      "name": "Bookmark",
+      "lat": 41.82,
+      "lon": -71.41,
+      "kind": "town",
+      "people": ["mae", "lee"],
+      "events": ["e-mae"]
+    },
+    "cork": {
+      "id": "cork",
+      "name": "Example Coast",
+      "lat": 51.9,
+      "lon": -8.47,
+      "kind": "region",
+      "people": ["ida"],
+      "events": ["e-ida-cross"]
+    }
+  },
+  "journeys": [
+    {
+      "id": "into-mountains",
+      "line": "sample",
+      "title": "Into the example mountains",
+      "who": ["june", "robin", "jordan"],
+      "stops": ["harbor", "faketown"],
+      "text": "EXAMPLE ROUTE. June's story starts at Sample Harbor and the next generation grows up in Faketown. Not a real migration."
+    },
+    {
+      "id": "example-crossing",
+      "line": "sample",
+      "title": "Example crossing",
+      "who": ["ida"],
+      "stops": ["cork", "harbor"],
+      "text": "EXAMPLE ROUTE. A made-up 1908 crossing from Example Coast to Sample Harbor. Not a real immigration."
+    },
+    {
+      "id": "older-coast",
+      "line": "bookmark",
+      "title": "An older coast route",
+      "who": ["mae"],
+      "stops": ["bookmark", "harbor"],
+      "text": "EXAMPLE ROUTE. Grey while the mother's mother card is locked. Not a real journey."
+    }
+  ],
+  "events": [
+    { "id": "e-jordan", "person": "jordan", "type": "birth", "year": 1991, "when": "1991, Faketown", "text": "Born (example)", "place": "faketown", "c": "LIKELY", "s": "S1", "line": "core" },
+    { "id": "e-robin", "person": "robin", "type": "birth", "year": 1926, "when": "1926, Faketown", "text": "Born (example)", "place": "faketown", "c": "CONFIRMED", "s": "S1", "line": "sample" },
+    { "id": "e-june", "person": "june", "type": "birth", "year": 1928, "when": "1928, Sample Harbor", "text": "Born (example)", "place": "harbor", "c": "CONFIRMED", "s": "S1", "line": "bookmark" },
+    { "id": "e-ida", "person": "ida", "type": "death", "year": 1988, "when": "1988, Sample Harbor", "text": "Died (example)", "place": "harbor", "c": "LIKELY", "s": "S1", "line": "sample" },
+    { "id": "e-ida-cross", "person": "ida", "type": "immigration", "year": 1908, "when": "1908, leaving Example Coast", "text": "Story of a crossing (example lead)", "place": "cork", "c": "LEAD", "s": "S2", "line": "sample" },
+    { "id": "e-mae", "person": "mae", "type": "birth", "year": 1899, "when": "1899, Bookmark", "text": "Born (example)", "place": "bookmark", "c": "CONFIRMED", "s": "S1", "line": "bookmark" }
+  ],
+  "sources": {
+    "S1": {
+      "title": "Example town register (not a real record)",
+      "type": "example",
+      "citation": "Invented for the trial preview. Do not cite this as a source for a real person."
+    },
+    "S2": {
+      "title": "Example family story sheet (not a real record)",
+      "type": "example",
+      "citation": "A placeholder source so leads and likely facts have something to point at."
+    }
+  },
+  "walls": {
+    "open": [
+      {
+        "id": "w-bookmark",
+        "line": "bookmark",
+        "title": "Bookmark parents",
+        "detail": "EXAMPLE WALL. Mae's parents are only a blank in this made-up tree. A research round on the Bookmark line is the 5-credit action."
+      }
+    ],
+    "fell": []
+  },
+  "qa": [
+    {
+      "id": "q-boat",
+      "question": "In the example story, what was the boat called?",
+      "answer": "You would write back here. This sample answer says \"the Maybe,\" and it stays a lead, not a proven fact.",
+      "asked_at": "2026-12-01T15:00:00.000Z",
+      "answered_at": "2026-12-02T15:00:00.000Z"
+    },
+    {
+      "id": "q-town",
+      "question": "Was the example mill town called Bookmark, or something else?",
+      "answer": null,
+      "asked_at": "2026-12-10T15:00:00.000Z",
+      "answered_at": null
+    }
+  ]
+}

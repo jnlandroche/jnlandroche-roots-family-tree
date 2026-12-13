@@ -1,0 +1,195 @@
+# Roots private trial
+
+A small invite-only app for the first family. Vercel should use **`trial` as the project root**. The deploy only sees this folder. There is no database and no payment code. Credits are a trial wallet stored in the browser.
+
+The page reuses the look of the Landroche map prototype: gold on navy, Fraunces and Inter, person cards, and a travel map. CSS, JavaScript, and fonts live in this folder.
+
+## Environment
+
+Set these in the Vercel project. Do not commit values. Names are listed in `.env.example`.
+
+| Name | Required | Use |
+| --- | --- | --- |
+| `GROK_WEBHOOK_URL` | yes, before intake works | Intake and actions are POSTed here. |
+| `GROK_WEBHOOK_SECRET` | yes | Sent as `Authorization: Bearer <secret>`. If `SESSION_SECRET` is unset, the session cookie key is an HMAC of this secret. |
+| `SESSION_SECRET` | no | When set, this signs the session cookie. |
+
+For a local server, copy `.env.example` to `.env` in this folder and export the variables before starting `dev-server.js`. The dev server does not load `.env` by itself.
+
+## Routes
+
+| Route | Who can use it | What it does |
+| --- | --- | --- |
+| `GET /` | anyone | The shell. A valid `?i=<token>` logs in. A missing or bad token shows "This link is invite-only". |
+| `GET /robots.txt` | anyone | Disallows all crawlers. Pages also send `noindex`. |
+| `GET` or `POST /api/session` | the invite link | Checks the token and sets an HttpOnly cookie named `trial_session`. `GET` with no token reports the current cookie. |
+| `POST /api/intake` | signed-in invite | Forwards the intake form. |
+| `POST /api/action` | signed-in invite | Forwards an unlock, a research round, a question, an upload, or a book request. |
+| `GET /api/family` | signed-in invite | Returns `data/families/<invite id>.json` for that cookie only. If the file is missing, the status is `researching` and `family` is null. |
+| `GET /api/family?example=1` | signed-in invite | Returns the labeled example family. It does not replace that invite's file. |
+| `GET /api/media?f=media/<folder>/<file>` | signed-in invite | Serves one photo. The folder is `_example` or that invite's id. |
+| `GET /css`, `/js`, `/assets`, `/data/geo.json`, `/favicon.svg` | anyone | Static shell. No family facts. |
+
+`/invites.json` and everything under `/data/families/` are not public files. They answer 404. Family JSON and photos are readable only through the API, and only for the matching cookie.
+
+## Login
+
+`invites.json` stores SHA-256 hex hashes, never the link itself. A token is valid when its hash is on that list. The cookie lasts 30 days. It is HttpOnly, SameSite=Lax, and Secure on HTTPS.
+
+To add an invite:
+
+```bash
+node -e "console.log(require('crypto').createHash('sha256').update(process.argv[1]).digest('hex'))" 'paste-a-long-random-token'
+```
+
+Add one object to `invites.json`:
+
+```json
+{ "id": "fam02", "hash": "<sha256 hex from the command>", "label": "Trial family 2" }
+```
+
+Rules for `id`: it starts with a letter and then has up to 31 letters, numbers, or hyphens (`fam02`, `ada-family`). Do not start an id with `_`. `_example` is reserved for the fake preview.
+
+Commit `invites.json` and redeploy. Send the link in private:
+
+`https://<host>/?i=<the token you hashed>`
+
+Do not commit the token. Do not put it in this repo.
+
+## Publish results
+
+Write the family file to:
+
+`trial/data/families/<invite_id>.json`
+
+Put photos next to it:
+
+`trial/data/families/media/<invite_id>/<file>.jpg`
+
+In the JSON, `src` is `media/<invite_id>/<file>.jpg`. The page loads that through `/api/media`. Do not put a real family's photos in `assets/`. Files in `assets/` are public.
+
+Commit to `main` and push. Vercel redeploys from that commit. Until the file exists, that invite sees "Your researcher is on it. Your free peek appears here, usually within a day."
+
+Do not add `fam01.json` until there is a real result for that invite. `_example.json` is fake and labeled example. The "Look at an example peek" button loads it. Unlocks on that preview stay in memory. They do not spend the real credit ledger and they do not call the webhook.
+
+## JSON schema
+
+The file matches the prototype model for people, photos, bios, places, and sources, plus the trial fields. Top-level shape:
+
+```json
+{
+  "status": "peek_ready",
+  "completion_pct": 42,
+  "est_credits_to_complete": 13,
+  "next_best_action": "Optional sentence under the score.",
+  "meta": { "title": "Family title", "subtitle": "Short line", "updated": "2026-12-13", "proband_id": "person-id" },
+  "lines": [{ "id": "maternal", "label": "Mother's side", "color": "#8a6d8c" }],
+  "people": {},
+  "places": {},
+  "journeys": [],
+  "events": [],
+  "sources": {},
+  "walls": { "open": [], "fell": [] },
+  "qa": []
+}
+```
+
+`status` is one of `intake_received`, `researching`, `peek_ready`, `updated`.
+
+`completion_pct` is a number from 0 to 100. The heirloom book card stays locked under 80 and shows "unlocks at 80%". At 80 or above it shows "$129 proposed, trial: request a proof".
+
+`est_credits_to_complete` is a number you supply. The page prints it beside the percent. It does not recompute it. A useful count is `2 × locked cards + 1 × people who still have locked photos + 5 × open walls`.
+
+### Person
+
+People are an object keyed by id.
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `name`, `short`, `relation`, `line`, `gen`, `kind`, `years` | Same idea as the prototype. `line` matches a line id. `years` is a display string such as `1928–2014`. |
+| `place` | Id of a place in `places`. The map pin uses that place's latitude and longitude. |
+| `locked` | `true` hides the name, photo, dates, and place. The card shows `teaser.relation`, `teaser.blurb`, and a 2-credit lock. |
+| `is_living` and `living` | `true` for a living person. The signed-in family sees the Living badge and a diamond pin. |
+| `teaser` | `{ "relation": "Mother's mother", "blurb": "One sentence that does not name them." }` |
+| `bio` | Life story. With `locked: true`, the page reveals it immediately after a 2-credit unlock when `bio` or a fact value is already filled in. |
+| `props` | `[ ["Born", "1928, a place"], ["Died", "2014"] ]` |
+| `facts` | `{ "t": "birth", "v": "the fact", "c": "CONFIRMED", "s": "S1", "n": "short note" }`. `c` is `CONFIRMED`, `LIKELY`, `LEAD`, or `STORY`. |
+| `leads`, `stories`, `fun` | Same fact shape. A `LEAD` inside `facts` is still shown as a lead. |
+| `military` | Short service paragraph, when there is one. |
+| `photos` | `{ "src": "media/<invite_id>/file.jpg", "caption": "", "s": "S1", "portrait": true, "doc": false, "locked": false }` |
+| `photos_locked_count` | How many photos stay locked. The card says "1 of X" using this count when it is higher than the locked photo objects. |
+| `parents`, `siblings`, `children` | Arrays of person ids. |
+
+If `locked` is true and the bio and facts are still empty, a 2-credit unlock spends the credit, tells the researcher, and the card stays a teaser until you publish the full person.
+
+An unlocked person (`locked: false`) shows the bio, facts, sources, and the first unlocked portrait. Remaining photos with `locked: true` cost 1 credit.
+
+### Places, routes, sources, questions
+
+`places` is an object keyed by id: `name`, `lat`, `lon`, `kind` (`town` or `region`), `people` (ids), `events` (ids). The page projects latitude and longitude. You do not need `x` and `y`.
+
+`journeys`: `id`, `line`, `title`, `who` (person ids), `stops` (place ids), `text`. A route is drawn in the line color when every person in `who` is unlocked. Otherwise it stays grey.
+
+`events`: `id`, `person`, `type`, `year`, `when`, `text`, `place`, `c`, `s`, `line`. A place card lists an event only when that person is unlocked.
+
+`sources` is an object keyed by ids such as `S1`: `title`, `type`, optional `url`, optional `citation`. Facts point at a source with `s`.
+
+`walls.open`: `id`, `line`, `title`, `detail`. `walls.fell` is the same shape for walls that have closed.
+
+`qa`: `id`, `question`, `answer` (string or null while waiting), `asked_at`, `answered_at`.
+
+The map shows unlocked people only. Living people use a diamond. People who have died use a circle.
+
+## Credits
+
+The wallet starts at 30 trial credits on that phone, under the key `rootsTrial.v1.<invite id>.ledger`. The banner says "Trial mode: credits are free".
+
+| Action | Cost | Webhook `action` | Payload |
+| --- | --- | --- | --- |
+| Unlock a person card | 2 | `unlock_card` | `{ "person_id" }` |
+| Unlock remaining photos | 1 | `unlock_photos` | `{ "person_id" }` |
+| Research a line | 5 | `research_round` | `{ "line_id" }` |
+| Question | 0 | `question` | `{ "text" }` |
+| Upload | 0 | `upload` | `{ "filename", "content_type", "caption", "data_base64" }` |
+| Book proof | 0 | `book_request` | `{ "completion_pct", "note" }` |
+
+The browser refuses a spend it cannot afford, and it does not charge twice for the same id. The spend is saved only after the webhook accepts the POST. If the full card or the locked photos are already in the JSON, the page reveals them. If they are not, it says "Requested, your researcher will add it".
+
+There is no server-side balance. This trial has no database. The ledger is on the device.
+
+## What the webhook receives
+
+This trial does **not** speak the signed `intake.submitted` envelope in `docs/AGENT-INTEGRATION.md`. Do not expect `evt_` ids, HMAC signature headers, or Stripe events from this folder.
+
+Every forward is JSON with exactly these keys:
+
+```json
+{
+  "invite_id": "fam01",
+  "action": "intake",
+  "submitted_at": "2026-12-13T18:00:00.000Z",
+  "payload": {}
+}
+```
+
+`invite_id` comes from the cookie. `submitted_at` is set on the server. The header is `Authorization: Bearer <GROK_WEBHOOK_SECRET>`.
+
+Intake `payload` fields: `name`, `email` (optional), `side` (`maternal`, `paternal`, `either`, `unsure`), `parents` (two objects with `role`, `name`, `birth_year`, `birthplace`, `maiden_name`), `grandparents` (four objects with `role`, `name`, `years`, `place`, `maiden_name`), `great_grandparents`, `heritage`, `stories`, `military_or_immigration`, `want_to_learn`, `consent` (must be true).
+
+Uploads are base64 in that same envelope, one file at a time, at most 4 MB decoded. The page reduces photos before sending. Nothing about the file is stored in the repo.
+
+## Local
+
+From the repo root, with the three env vars exported:
+
+```bash
+node trial/dev-server.js
+```
+
+Open `http://127.0.0.1:8787/`. Port comes from `PORT` when set.
+
+```bash
+node trial/test/check.js
+```
+
+The test checks a bad token, a good token's cookie, `/api/family` without a cookie, a mocked intake forward, and a wallet that refuses an overspend. It uses a temporary invite list and does not change `invites.json`.

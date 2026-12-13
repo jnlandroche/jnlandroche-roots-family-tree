@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" role="img" aria-label="Example illustration, not a photograph">
+  <rect width="600" height="800" fill="#141c2b"/>
+  <rect x="28" y="28" width="544" height="744" rx="28" fill="#1b2434" stroke="#6f86a6" stroke-width="8"/>
+  <circle cx="300" cy="300" r="150" fill="#6f86a6"/>
+  <text x="300" y="328" text-anchor="middle" font-family="Georgia, serif" font-size="120" font-weight="700" fill="#fbf6ea">R</text>
+  <text x="300" y="520" text-anchor="middle" font-family="Georgia, serif" font-size="36" fill="#f3ead8">Robin</text>
+  <text x="300" y="620" text-anchor="middle" font-family="Georgia, serif" font-size="28" letter-spacing="6" fill="#c9a45c">EXAMPLE</text>
+  <text x="300" y="670" text-anchor="middle" font-family="Georgia, serif" font-size="22" fill="#9c937f">Not a real photograph</text>
+</svg>

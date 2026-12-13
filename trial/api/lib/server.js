@@ -1,0 +1,522 @@
+'use strict';
+
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const COOKIE = 'trial_session';
+const MAX_AGE = 30 * 24 * 60 * 60;
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+const ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
+const SIDES = new Set(['maternal', 'paternal', 'either', 'unsure']);
+const ACTIONS = new Set([
+  'unlock_card',
+  'unlock_photos',
+  'research_round',
+  'question',
+  'upload',
+  'book_request'
+]);
+const MEDIA_TYPES = {
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif'
+};
+
+function projectRoot() {
+  if (projectRoot.cached && fs.existsSync(path.join(projectRoot.cached, 'data', 'families'))) {
+    return projectRoot.cached;
+  }
+  const starts = [__dirname, process.cwd(), '/var/task'];
+  const seen = new Set();
+  for (const start of starts) {
+    let dir = start;
+    for (let i = 0; i < 8; i++) {
+      if (!dir || seen.has(dir)) break;
+      seen.add(dir);
+      if (fs.existsSync(path.join(dir, 'invites.json')) && fs.existsSync(path.join(dir, 'data', 'families'))) {
+        projectRoot.cached = dir;
+        return dir;
+      }
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  return path.join(__dirname, '..', '..');
+}
+
+function invitesFile() {
+  if (process.env.TRIAL_TEST === '1' && process.env.TRIAL_INVITES_PATH) {
+    return process.env.TRIAL_INVITES_PATH;
+  }
+  return path.join(projectRoot(), 'invites.json');
+}
+
+function familiesDir() {
+  return path.join(projectRoot(), 'data', 'families');
+}
+
+function sessionKey() {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  const secret = process.env.GROK_WEBHOOK_SECRET;
+  if (!secret) return null;
+  return crypto.createHmac('sha256', 'roots-trial-session-v1').update(String(secret)).digest('hex');
+}
+
+function loadInvites() {
+  const raw = fs.readFileSync(invitesFile(), 'utf8');
+  const list = JSON.parse(raw);
+  if (!Array.isArray(list)) return [];
+  return list.filter(function (row) {
+    return row && ID_RE.test(row.id) && /^[a-f0-9]{64}$/i.test(row.hash);
+  });
+}
+
+function findInvite(token) {
+  const hash = crypto.createHash('sha256').update(String(token || ''), 'utf8').digest();
+  const invites = loadInvites();
+  let found = null;
+  for (const inv of invites) {
+    const buf = Buffer.from(String(inv.hash), 'hex');
+    if (buf.length !== hash.length) continue;
+    if (crypto.timingSafeEqual(hash, buf) && !found) found = inv;
+  }
+  return found;
+}
+
+function signSession(data) {
+  const key = sessionKey();
+  if (!key) return null;
+  const body = Buffer.from(JSON.stringify(data)).toString('base64url');
+  const sig = crypto.createHmac('sha256', key).update(body).digest('base64url');
+  return body + '.' + sig;
+}
+
+function verifySession(token) {
+  const key = sessionKey();
+  if (!key || typeof token !== 'string' || !token) return null;
+  const dot = token.indexOf('.');
+  if (dot <= 0) return null;
+  const body = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const expected = crypto.createHmac('sha256', key).update(body).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  let data;
+  try {
+    data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+  } catch (err) {
+    return null;
+  }
+  if (!data || data.v !== 1 || !ID_RE.test(data.id)) return null;
+  if (typeof data.exp !== 'number' || data.exp * 1000 < Date.now()) return null;
+  return data;
+}
+
+function isHttps(req) {
+  const forwarded = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  return forwarded === 'https' || !!(req.socket && req.socket.encrypted);
+}
+
+function cookieHeader(value, req) {
+  const parts = [
+    COOKIE + '=' + value,
+    'HttpOnly',
+    'Path=/',
+    'SameSite=Lax',
+    'Max-Age=' + MAX_AGE
+  ];
+  if (isHttps(req)) parts.push('Secure');
+  return parts.join('; ');
+}
+
+function readCookie(req) {
+  const raw = req.headers.cookie || '';
+  const bits = String(raw).split(/; */);
+  for (const bit of bits) {
+    const i = bit.indexOf('=');
+    if (i === -1) continue;
+    if (bit.slice(0, i).trim() === COOKIE) return bit.slice(i + 1);
+  }
+  return '';
+}
+
+function requestUrl(req) {
+  return new URL(req.url || '/', 'http://127.0.0.1');
+}
+
+function send(res, status, obj, headers) {
+  if (res.headersSent) return;
+  const body = JSON.stringify(obj);
+  res.writeHead(status, Object.assign({
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'private, no-store',
+    'X-Robots-Tag': 'noindex, nofollow, noarchive',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff'
+  }, headers || {}));
+  res.end(body);
+}
+
+function readJson(req, limit) {
+  return new Promise(function (resolve, reject) {
+    if (req.body != null && req.body !== '') {
+      if (typeof req.body === 'string') {
+        try { resolve(req.body ? JSON.parse(req.body) : {}); }
+        catch (err) { reject(Object.assign(new Error('bad_json'), { status: 400, code: 'bad_json' })); }
+        return;
+      }
+      if (Buffer.isBuffer(req.body)) {
+        try { resolve(JSON.parse(req.body.toString('utf8') || '{}')); }
+        catch (err) { reject(Object.assign(new Error('bad_json'), { status: 400, code: 'bad_json' })); }
+        return;
+      }
+      if (typeof req.body === 'object') {
+        resolve(req.body);
+        return;
+      }
+    }
+    const chunks = [];
+    let size = 0;
+    req.on('data', function (chunk) {
+      size += chunk.length;
+      if (size > limit) {
+        reject(Object.assign(new Error('too_large'), { status: 413, code: 'too_large' }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', function () {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      if (!raw) return resolve({});
+      try { resolve(JSON.parse(raw)); }
+      catch (err) { reject(Object.assign(new Error('bad_json'), { status: 400, code: 'bad_json' })); }
+    });
+    req.on('error', function (err) {
+      reject(Object.assign(err, { status: 400, code: 'bad_json' }));
+    });
+  });
+}
+
+function requireSession(req, res) {
+  if (!sessionKey()) {
+    send(res, 503, {
+      ok: false,
+      error: 'not_configured',
+      message: 'This trial is not ready yet.'
+    });
+    return null;
+  }
+  const session = verifySession(readCookie(req));
+  if (!session) {
+    send(res, 401, {
+      ok: false,
+      error: 'unauthorized',
+      message: 'This link is invite-only.'
+    });
+    return null;
+  }
+  return session;
+}
+
+function base64DecodedLength(b64) {
+  const s = String(b64 || '').replace(/\s/g, '');
+  if (!s || !/^[A-Za-z0-9+/]+={0,2}$/.test(s) || s.length % 4 !== 0) return null;
+  const pad = s.endsWith('==') ? 2 : s.endsWith('=') ? 1 : 0;
+  return Math.floor((s.length * 3) / 4) - pad;
+}
+
+async function postWebhook(bodyObj) {
+  const url = process.env.GROK_WEBHOOK_URL;
+  const secret = process.env.GROK_WEBHOOK_SECRET;
+  if (!url || !secret) {
+    throw Object.assign(new Error('webhook_not_configured'), { code: 'webhook_not_configured', status: 503 });
+  }
+  let res;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + secret
+      },
+      body: JSON.stringify(bodyObj),
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000)
+    });
+  } catch (err) {
+    throw Object.assign(new Error('webhook_failed'), { code: 'webhook_failed', status: 502 });
+  }
+  if (res.body && res.body.cancel) {
+    try { await res.body.cancel(); } catch (err) { /* ignore */ }
+  }
+  if (!res.ok) {
+    throw Object.assign(new Error('webhook_failed'), { code: 'webhook_failed', status: 502 });
+  }
+}
+
+function envelope(inviteId, action, payload) {
+  return {
+    invite_id: inviteId,
+    action: action,
+    submitted_at: new Date().toISOString(),
+    payload: payload
+  };
+}
+
+function friendly(err) {
+  if (!err) return 'Something went wrong.';
+  if (err.code === 'webhook_not_configured') return 'Your answers are saved on this phone, but the researcher is not connected yet. Try again in a little while.';
+  if (err.code === 'webhook_failed') return 'We could not reach your researcher. Your draft is still on this phone. Try again.';
+  if (err.code === 'too_large') return 'That is too large to send.';
+  if (err.code === 'bad_json') return 'That could not be read. Try again.';
+  return 'Something went wrong. Try again.';
+}
+
+function guard(fn) {
+  return async function (req, res) {
+    try {
+      await fn(req, res);
+    } catch (err) {
+      if (res.headersSent) return;
+      const status = err.status || 500;
+      if (status >= 500) console.error('trial', err.code || err.message);
+      send(res, status, { ok: false, error: err.code || 'error', message: friendly(err) });
+    }
+  };
+}
+
+async function handleSession(req, res) {
+  const url = requestUrl(req);
+  const queryToken = url.searchParams.get('i');
+  if (req.method === 'GET' && !queryToken) {
+    const session = sessionKey() ? verifySession(readCookie(req)) : null;
+    if (!session) {
+      return send(res, 401, { ok: false, error: 'invite_only', message: 'This link is invite-only.' });
+    }
+    return send(res, 200, { ok: true, invite_id: session.id, label: session.label || session.id });
+  }
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return send(res, 405, { ok: false, error: 'method', message: 'Use GET or POST.' });
+  }
+  if (!sessionKey()) {
+    return send(res, 503, { ok: false, error: 'not_configured', message: 'This trial is not ready yet.' });
+  }
+  let token = queryToken || '';
+  if (req.method === 'POST') {
+    const body = await readJson(req, 16000);
+    if (body && body.token != null) token = String(body.token);
+  }
+  token = String(token || '').trim();
+  if (token.length > 500) token = '';
+  const inv = findInvite(token);
+  if (!inv) {
+    return send(res, 401, { ok: false, error: 'invite_only', message: 'This link is invite-only.' });
+  }
+  const value = signSession({
+    v: 1,
+    id: inv.id,
+    label: String(inv.label || inv.id).slice(0, 80),
+    exp: Math.floor(Date.now() / 1000) + MAX_AGE
+  });
+  return send(res, 200, { ok: true, invite_id: inv.id, label: inv.label || inv.id }, {
+    'Set-Cookie': cookieHeader(value, req)
+  });
+}
+
+function validateIntake(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return 'Send the intake form.';
+  if (payload.consent !== true) return 'Consent is required.';
+  if (typeof payload.name !== 'string' || !payload.name.trim()) return 'Add your name.';
+  if (!SIDES.has(payload.side)) return 'Choose which side to start with.';
+  const parents = Array.isArray(payload.parents) ? payload.parents : [];
+  if (!parents.some(function (p) { return p && typeof p.name === 'string' && p.name.trim(); })) {
+    return 'Add at least one parent\'s name.';
+  }
+  if (payload.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(payload.email))) {
+    return 'That email does not look right. You can leave it blank.';
+  }
+  return '';
+}
+
+async function handleIntake(req, res) {
+  if (req.method !== 'POST') {
+    return send(res, 405, { ok: false, error: 'method', message: 'Use POST.' });
+  }
+  const session = requireSession(req, res);
+  if (!session) return;
+  const body = await readJson(req, 200000);
+  const payload = body && body.payload && typeof body.payload === 'object' ? body.payload : body;
+  const problem = validateIntake(payload);
+  if (problem) return send(res, 422, { ok: false, error: 'validation', message: problem });
+  await postWebhook(envelope(session.id, 'intake', payload));
+  return send(res, 200, { ok: true });
+}
+
+function isShortId(v) {
+  return typeof v === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(v);
+}
+
+function validateAction(body) {
+  const action = body && body.action;
+  const payload = body && body.payload;
+  if (!ACTIONS.has(action)) return 'Unknown action.';
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return 'Missing details.';
+  if ((action === 'unlock_card' || action === 'unlock_photos') && !isShortId(payload.person_id)) return 'Missing person.';
+  if (action === 'research_round') {
+    if (typeof payload.line_id !== 'string' || !payload.line_id.trim() || payload.line_id.length > 80) return 'Missing line.';
+  }
+  if (action === 'question') {
+    if (typeof payload.text !== 'string' || !payload.text.trim()) return 'Write a question first.';
+    if (payload.text.length > 4000) return 'That question is too long.';
+  }
+  if (action === 'upload') {
+    if (typeof payload.filename !== 'string' || !payload.filename.trim() || payload.filename.length > 200) return 'Missing file name.';
+    if (typeof payload.data_base64 !== 'string' || !payload.data_base64) return 'Missing file.';
+    const n = base64DecodedLength(payload.data_base64);
+    if (n == null) return 'That file could not be read.';
+    if (n < 1) return 'That file is empty.';
+    if (n > MAX_UPLOAD_BYTES) return 'That file is over 4 MB. Choose a smaller one.';
+    if (payload.caption && String(payload.caption).length > 1000) return 'Caption is too long.';
+  }
+  if (action === 'book_request' && payload.note && String(payload.note).length > 2000) return 'That note is too long.';
+  return '';
+}
+
+async function handleAction(req, res) {
+  if (req.method !== 'POST') {
+    return send(res, 405, { ok: false, error: 'method', message: 'Use POST.' });
+  }
+  const session = requireSession(req, res);
+  if (!session) return;
+  const body = await readJson(req, 6 * 1024 * 1024);
+  const problem = validateAction(body);
+  if (problem) {
+    const status = problem.indexOf('4 MB') !== -1 ? 413 : 422;
+    return send(res, status, { ok: false, error: status === 413 ? 'too_large' : 'validation', message: problem });
+  }
+  await postWebhook(envelope(session.id, body.action, body.payload));
+  return send(res, 200, { ok: true });
+}
+
+function familyPath(id) {
+  if (!ID_RE.test(id)) return null;
+  const dir = path.resolve(familiesDir());
+  const file = path.resolve(dir, id + '.json');
+  if (file !== path.join(dir, id + '.json')) return null;
+  if (!file.startsWith(dir + path.sep)) return null;
+  return file;
+}
+
+function readJsonFile(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+async function handleFamily(req, res) {
+  if (req.method !== 'GET') {
+    return send(res, 405, { ok: false, error: 'method', message: 'Use GET.' });
+  }
+  const session = requireSession(req, res);
+  if (!session) return;
+  const url = requestUrl(req);
+  if (url.searchParams.get('example') === '1') {
+    const example = path.join(familiesDir(), '_example.json');
+    if (!fs.existsSync(example)) {
+      return send(res, 404, { ok: false, error: 'not_found', message: 'The example family is missing.' });
+    }
+    const family = readJsonFile(example);
+    return send(res, 200, { ok: true, example: true, status: family.status || 'peek_ready', family: family });
+  }
+  const file = familyPath(session.id);
+  if (!file || !fs.existsSync(file)) {
+    return send(res, 200, { ok: true, status: 'researching', family: null });
+  }
+  const family = readJsonFile(file);
+  return send(res, 200, { ok: true, status: family.status || 'peek_ready', family: family });
+}
+
+function resolveMedia(rel, inviteId) {
+  const cleaned = String(rel || '').replace(/^\/+/, '').replace(/^media\//, '');
+  if (!cleaned || cleaned.indexOf('..') !== -1 || cleaned.indexOf('\\') !== -1) return null;
+  const parts = cleaned.split('/').filter(Boolean);
+  if (parts.length !== 2) return null;
+  const folder = parts[0];
+  const file = parts[1];
+  const folderOk = folder === '_example' || folder === inviteId;
+  if (!folderOk) return null;
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(file)) return null;
+  const ext = path.extname(file).toLowerCase();
+  if (!MEDIA_TYPES[ext]) return null;
+  const root = path.resolve(familiesDir(), 'media');
+  const full = path.resolve(root, folder, file);
+  const base = path.resolve(root, folder);
+  if (!full.startsWith(base + path.sep)) return null;
+  return full;
+}
+
+async function handleMedia(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return send(res, 405, { ok: false, error: 'method', message: 'Use GET.' });
+  }
+  const session = requireSession(req, res);
+  if (!session) return;
+  const url = requestUrl(req);
+  const file = resolveMedia(url.searchParams.get('f'), session.id);
+  if (!file || !fs.existsSync(file)) {
+    return send(res, 404, { ok: false, error: 'not_found', message: 'That photo is not on file.' });
+  }
+  const ext = path.extname(file).toLowerCase();
+  const type = MEDIA_TYPES[ext];
+  const stat = fs.statSync(file);
+  res.writeHead(200, {
+    'Content-Type': type,
+    'Content-Length': stat.size,
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex, nofollow, noarchive',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'none'"
+  });
+  if (req.method === 'HEAD') return res.end();
+  fs.createReadStream(file).pipe(res);
+}
+
+function notFound(req, res) {
+  send(res, 404, { ok: false, error: 'not_found', message: 'Not found.' });
+}
+
+async function route(req, res) {
+  const url = requestUrl(req);
+  const pathname = url.pathname;
+  if (pathname === '/api/session') return handleSession(req, res);
+  if (pathname === '/api/intake') return handleIntake(req, res);
+  if (pathname === '/api/action') return handleAction(req, res);
+  if (pathname === '/api/family') return handleFamily(req, res);
+  if (pathname === '/api/media') return handleMedia(req, res);
+  return notFound(req, res);
+}
+
+module.exports = {
+  COOKIE: COOKIE,
+  ID_RE: ID_RE,
+  MAX_UPLOAD_BYTES: MAX_UPLOAD_BYTES,
+  projectRoot: projectRoot,
+  sessionKey: sessionKey,
+  signSession: signSession,
+  verifySession: verifySession,
+  findInvite: findInvite,
+  base64DecodedLength: base64DecodedLength,
+  handleSession: guard(handleSession),
+  handleIntake: guard(handleIntake),
+  handleAction: guard(handleAction),
+  handleFamily: guard(handleFamily),
+  handleMedia: guard(handleMedia),
+  route: function (req, res) {
+    return guard(route)(req, res);
+  }
+};
