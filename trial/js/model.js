@@ -64,7 +64,26 @@
         if (!ph || typeof ph !== 'object') return null;
         const src = mediaSrc(ph.src);
         if (!src) return null;
-        return { src: src, caption: text(ph.caption), s: text(ph.s), portrait: ph.portrait === true || ph.is_portrait === true, doc: ph.doc === true || ph.is_document === true, headstone: ph.headstone === true || ph.kind === 'headstone' };
+        const creditBag = ph.credit && typeof ph.credit === 'object' ? ph.credit : {};
+        const contributor = text(ph.contributor || ph.by || ph.photographer || ph.author || creditBag.contributor || creditBag.by || creditBag.name).trim();
+        const credit = text(typeof ph.credit === 'string' ? ph.credit : (ph.credits || ph.attribution || creditBag.text || '')).trim();
+        let source = '';
+        if (typeof ph.source === 'string') source = ph.source.trim();
+        else if (ph.source && typeof ph.source === 'object') source = text(ph.source.title || ph.source.name || ph.source.citation).trim();
+        else source = text(creditBag.source).trim();
+        const license = text(ph.license || ph.licence || ph.rights || creditBag.license).trim();
+        return {
+          src: src,
+          caption: text(ph.caption).trim(),
+          s: text(ph.s),
+          contributor: contributor,
+          credit: credit,
+          source: source,
+          license: license,
+          portrait: ph.portrait === true || ph.is_portrait === true,
+          doc: ph.doc === true || ph.is_document === true,
+          headstone: ph.headstone === true || ph.is_headstone === true || ph.kind === 'headstone'
+        };
       }).filter(Boolean);
       P[id] = {
         id: text(n.id) || id,

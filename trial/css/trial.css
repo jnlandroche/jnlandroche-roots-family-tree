@@ -4,6 +4,7 @@ html.flow, html.flow body { overflow: auto; height: auto; min-height: 100%; }
 html.flow body main { position: relative; inset: auto; min-height: 100vh; padding: calc(var(--topH) + 8px) 0 40px; }
 body.flow .bottombar { display: none !important; }
 body.site #main, body.site .trialstrip { display: none !important; }
+.gal figcaption .gcred { display: block; margin-top: 3px; color: var(--mut); }
 body.site { --stripH: 0px; }
 .stats { flex: none; }
 @media (min-width: 861px) {

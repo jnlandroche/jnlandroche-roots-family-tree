@@ -195,7 +195,10 @@ function checkModel() {
     lines: [{ id: 'core', label: 'Family', color: '#c9a45c' }],
     people: {
       a: { id: 'a', name: 'Alex Sample', short: 'Alex', line: 'core', living: true, parents: ['b'] },
-      b: { id: 'b', name: 'Blair Sample', short: 'Blair', line: 'core', living: false, parents: [] }
+      b: {
+        id: 'b', name: 'Blair Sample', short: 'Blair', line: 'core', living: false, parents: [],
+        photos: [{ src: 'media/testfam/stone.jpg', caption: 'A sample stone.', s: 'S1', contributor: 'Sample Contributor', source: 'Sample archive', license: 'Family collection', headstone: true, portrait: false, doc: false }]
+      }
     },
     places: { town: { id: 'town', name: 'Sample Town', lat: 43.2, lon: -71.5 } },
     events: [
@@ -215,6 +218,11 @@ function checkModel() {
   assert(model.sources.S1 && model.sources.S1.title === 'A sample source', 'a source list becomes a lookup');
   assert(model.numbers.completion && model.numbers.completion.note === 'A sample note.', 'the completion note is kept');
   assert(model.numbers.life.length === 1 && model.numbers.life[0].b === 1840 && model.numbers.life[0].d === 1902, 'a life span uses both years');
+  const stone = model.people.b.photos[0];
+  assert(stone && stone.headstone === true && stone.caption === 'A sample stone.', 'a headstone photo stays on the card with its caption');
+  assert(stone.contributor === 'Sample Contributor' && stone.source === 'Sample archive' && stone.license === 'Family collection', 'a photo keeps its contributor, source, and license');
+  const siteJs = fs.readFileSync(path.join(root, 'js', 'site.js'), 'utf8');
+  assert(siteJs.indexOf('caption.length>64') === -1 && siteJs.indexOf('gcred') !== -1, 'gallery captions keep the credit line');
 }
 
 async function main() {
