@@ -545,7 +545,7 @@
       .concat(P.list(p.parents), P.list(p.siblings), P.list(p.children))
       .filter(function (id, i, arr) { return typeof id === 'string' && person(id) && arr.indexOf(id) === i; });
     if (rel.length) {
-      html += '<div class="minitree"><div class="mtlab">Family on this peek</div><div class="mtrow">' + rel.map(function (id) {
+      html += '<div class="minitree"><div class="mtlab">' + (S.entry ? 'Family' : 'Family on this peek') + '</div><div class="mtrow">' + rel.map(function (id) {
         const other = person(id);
         const labelText = cardOpen(other) ? (label(other.short) || label(other.name)) : teaserRelation(other);
         return '<button type="button" class="mt" data-go="' + esc(id) + '"><span>' + esc(labelText) + '</span></button>';
@@ -825,11 +825,17 @@
       svgEl('circle', { cx: pt.x, cy: pt.y, r: r, class: 'dot', fill: '#c9a45c', stroke: '#fbf6ea', 'stroke-width': (r / 5).toFixed(2) }, g);
       let lx = pt.x + r * 1.8;
       let ly = pt.y + r * 0.35;
-      placedLabels.forEach(function (prev) {
-        if (Math.abs(prev.x - lx) < cam.w / 4.5 && Math.abs(prev.y - ly) < cam.w / 24) ly = prev.y + cam.w / 22;
-      });
+      let clear = false;
+      for (let n = 0; n < 3; n++) {
+        const hit = placedLabels.some(function (prev) {
+          return Math.abs(prev.x - lx) < cam.w / 7 && Math.abs(prev.y - ly) < cam.w / 30;
+        });
+        if (!hit) { clear = true; break; }
+        ly += cam.w / 40;
+      }
+      if (!clear) return;
       placedLabels.push({ x: lx, y: ly });
-      labelJobs.push({ x: lx, y: ly, name: P.text(pt.place.name) || 'Place', size: Math.max(11, cam.w / 48).toFixed(1) });
+      labelJobs.push({ x: lx, y: ly, name: P.text(pt.place.name) || 'Place', size: Math.max(10, cam.w / 90).toFixed(1) });
     });
     const byPlace = {};
     visiblePeople().forEach(function (p) {
@@ -844,8 +850,8 @@
       const pt = placePoint(pid);
       const list = byPlace[pid];
       list.forEach(function (p, n) {
-        const angle = -Math.PI / 2 + (n - (list.length - 1) / 2) * 0.85;
-        const dist = cam.w / 18;
+        const angle = -Math.PI / 2 + (n - (list.length - 1) / 2) * 0.38;
+        const dist = cam.w / 32;
         const x = pt.x + Math.cos(angle) * dist;
         const y = pt.y + Math.sin(angle) * dist;
         const r = Math.max(cam.w / 80, 5);
