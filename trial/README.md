@@ -11,8 +11,9 @@ Set these in the Vercel project. Do not commit values. Names are listed in `.env
 | Name | Required | Use |
 | --- | --- | --- |
 | `GROK_WEBHOOK_URL` | yes, before intake works | Intake and actions are POSTed here. |
-| `GROK_WEBHOOK_SECRET` | yes | Sent as `Authorization: Bearer <secret>`. If `SESSION_SECRET` is unset, the session cookie key is an HMAC of this secret. |
-| `SESSION_SECRET` | no | When set, this signs the session cookie. |
+| `GROK_WEBHOOK_SIGNING_SECRET` | yes, before intake works | Signs the raw JSON body. If it is missing, the API returns 500 and does not call the webhook. |
+| `GROK_WEBHOOK_SECRET` | no | When set, the request also sends `Authorization: Bearer <secret>`. Leave it unset when the receiver only checks the signature. |
+| `SESSION_SECRET` | set in Vercel | Signs the session cookie. If it is missing, the cookie key is `GROK_WEBHOOK_SIGNING_SECRET`. |
 
 For a local server, copy `.env.example` to `.env` in this folder and export the variables before starting `dev-server.js`. The dev server does not load `.env` by itself.
 
@@ -159,7 +160,7 @@ There is no server-side balance. This trial has no database. The ledger is on th
 
 ## What the webhook receives
 
-This trial does **not** speak the signed `intake.submitted` envelope in `docs/AGENT-INTEGRATION.md`. Do not expect `evt_` ids, HMAC signature headers, or Stripe events from this folder.
+This trial does **not** speak the `intake.submitted` envelope in `docs/AGENT-INTEGRATION.md`. The body is the four-key JSON below, not an `evt_` event, and there is no Stripe call.
 
 Every forward is JSON with exactly these keys:
 
@@ -172,7 +173,9 @@ Every forward is JSON with exactly these keys:
 }
 ```
 
-`invite_id` comes from the cookie. `submitted_at` is set on the server. The header is `Authorization: Bearer <GROK_WEBHOOK_SECRET>`.
+`invite_id` comes from the cookie. `submitted_at` is set on the server. `Content-Type` is `application/json`.
+
+The signature header is `X-Roots-Signature: t=<unix seconds>,v1=<hex>`. `v1` is HMAC-SHA256 of `GROK_WEBHOOK_SIGNING_SECRET` over the string `t + "." + body`, where `body` is the exact JSON string in the request. Hex is lowercase. `Authorization: Bearer <GROK_WEBHOOK_SECRET>` is added only when that variable is set.
 
 Intake `payload` fields: `name`, `email` (optional), `side` (`maternal`, `paternal`, `either`, `unsure`), `parents` (two objects with `role`, `name`, `birth_year`, `birthplace`, `maiden_name`), `grandparents` (four objects with `role`, `name`, `years`, `place`, `maiden_name`), `great_grandparents`, `heritage`, `stories`, `military_or_immigration`, `want_to_learn`, `consent` (must be true).
 
@@ -180,7 +183,7 @@ Uploads are base64 in that same envelope, one file at a time, at most 4 MB decod
 
 ## Local
 
-From the repo root, with the three env vars exported:
+From the repo root, with `GROK_WEBHOOK_URL`, `GROK_WEBHOOK_SIGNING_SECRET`, and `SESSION_SECRET` exported:
 
 ```bash
 node trial/dev-server.js

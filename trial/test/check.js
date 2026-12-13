@@ -156,17 +156,25 @@ async function main() {
   process.env.TRIAL_TEST = '1';
   process.env.TRIAL_INVITES_PATH = invitesPath;
   process.env.SESSION_SECRET = 'test-session-secret';
-  process.env.GROK_WEBHOOK_SECRET = 'test-webhook-secret';
+  delete process.env.GROK_WEBHOOK_SECRET;
+  process.env.GROK_WEBHOOK_SIGNING_SECRET = 'test-signing-secret';
 
   const hits = [];
   const hook = http.createServer(function (req, res) {
     const chunks = [];
     req.on('data', function (chunk) { chunks.push(chunk); });
     req.on('end', function () {
+      const raw = Buffer.concat(chunks).toString('utf8');
       let body = {};
-      try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); }
+      try { body = JSON.parse(raw || '{}'); }
       catch (err) { body = { parse_error: true }; }
-      hits.push({ authorization: req.headers.authorization || '', body: body });
+      hits.push({
+        authorization: req.headers.authorization || '',
+        signature: req.headers['x-roots-signature'] || '',
+        contentType: req.headers['content-type'] || '',
+        raw: raw,
+        body: body
+      });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end('{"ok":true}');
     });
@@ -236,8 +244,18 @@ async function main() {
     });
     assert(intake.status === 200 && intake.json && intake.json.ok === true, 'intake returns ok, got ' + intake.status);
     assert(hits.length === 1, 'intake forwards once');
+    function expectSignature(hit, label) {
+      assert(/^application\/json/.test(hit.contentType), label + ' content type');
+      const match = /^t=(\d+),v1=([a-f0-9]{64})$/.exec(hit.signature);
+      assert(match, label + ' signature format, got ' + hit.signature);
+      const expected = crypto.createHmac('sha256', 'test-signing-secret').update(match[1] + '.' + hit.raw).digest('hex');
+      assert(match[2] === expected, label + ' signature matches the exact body');
+      const skew = Math.abs(Number(match[1]) - Math.floor(Date.now() / 1000));
+      assert(skew < 30, label + ' timestamp is current unix seconds');
+    }
     if (hits[0]) {
-      assert(hits[0].authorization === 'Bearer test-webhook-secret', 'intake sends the bearer token');
+      expectSignature(hits[0], 'intake');
+      assert(hits[0].authorization === '', 'bearer is omitted when GROK_WEBHOOK_SECRET is unset');
       const keys = Object.keys(hits[0].body).sort();
       assert(deepEqual(keys, ['action', 'invite_id', 'payload', 'submitted_at']), 'webhook envelope keys');
       assert(hits[0].body.invite_id === 'testfam', 'invite id comes from the cookie');
@@ -245,6 +263,29 @@ async function main() {
       assert(!isNaN(Date.parse(hits[0].body.submitted_at)), 'submitted_at is a time');
       assert(deepEqual(hits[0].body.payload, payload), 'payload is forwarded unchanged');
     }
+
+    process.env.GROK_WEBHOOK_SECRET = 'test-webhook-secret';
+    const withBearer = await request(port, 'POST', '/api/action', {
+      headers: { Cookie: pair },
+      body: { action: 'question', payload: { text: 'A signed question' } }
+    });
+    assert(withBearer.status === 200, 'action with an optional bearer secret returns ok');
+    assert(hits.length === 2, 'optional bearer still forwards');
+    if (hits[1]) {
+      expectSignature(hits[1], 'action');
+      assert(hits[1].authorization === 'Bearer test-webhook-secret', 'bearer is sent when GROK_WEBHOOK_SECRET is set');
+    }
+    delete process.env.GROK_WEBHOOK_SECRET;
+
+    delete process.env.GROK_WEBHOOK_SIGNING_SECRET;
+    const unsigned = await request(port, 'POST', '/api/intake', {
+      headers: { Cookie: pair },
+      body: { payload: payload }
+    });
+    assert(unsigned.status === 500, 'missing signing secret returns 500, got ' + unsigned.status);
+    assert(unsigned.json && unsigned.json.message === 'GROK_WEBHOOK_SIGNING_SECRET is not set.', 'missing signing secret names the variable');
+    assert(hits.length === 2, 'missing signing secret does not call the webhook');
+    process.env.GROK_WEBHOOK_SIGNING_SECRET = 'test-signing-secret';
 
     const tampered = pair.slice(0, -1) + (pair.slice(-1) === 'a' ? 'b' : 'a');
     const tamperRes = await request(port, 'GET', '/api/family', { headers: { Cookie: tampered } });
@@ -270,7 +311,7 @@ async function main() {
 
     delete process.env.SESSION_SECRET;
     const derived = await request(port, 'POST', '/api/session', { body: { token: token } });
-    assert(derived.status === 200, 'login works when the session key is derived from the webhook secret');
+    assert(derived.status === 200, 'login works when the session key falls back to the signing secret');
     const derivedPair = cookieLine(derived.headers).split(';')[0];
     const derivedFamily = await request(port, 'GET', '/api/family', { headers: { Cookie: derivedPair } });
     assert(derivedFamily.status === 200, 'derived-key cookie opens /api/family, got ' + derivedFamily.status);

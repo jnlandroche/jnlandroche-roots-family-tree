@@ -62,9 +62,9 @@ function familiesDir() {
 
 function sessionKey() {
   if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
-  const secret = process.env.GROK_WEBHOOK_SECRET;
-  if (!secret) return null;
-  return crypto.createHmac('sha256', 'roots-trial-session-v1').update(String(secret)).digest('hex');
+  const signing = process.env.GROK_WEBHOOK_SIGNING_SECRET;
+  if (!signing) return null;
+  return String(signing);
 }
 
 function loadInvites() {
@@ -232,21 +232,35 @@ function base64DecodedLength(b64) {
   return Math.floor((s.length * 3) / 4) - pad;
 }
 
+function signWebhook(body) {
+  const secret = process.env.GROK_WEBHOOK_SIGNING_SECRET;
+  if (!secret) {
+    throw Object.assign(new Error('signing_secret_missing'), { code: 'signing_secret_missing', status: 500 });
+  }
+  const t = Math.floor(Date.now() / 1000);
+  const v1 = crypto.createHmac('sha256', String(secret)).update(String(t) + '.' + body).digest('hex');
+  return 't=' + t + ',v1=' + v1;
+}
+
 async function postWebhook(bodyObj) {
   const url = process.env.GROK_WEBHOOK_URL;
-  const secret = process.env.GROK_WEBHOOK_SECRET;
-  if (!url || !secret) {
+  if (!url) {
     throw Object.assign(new Error('webhook_not_configured'), { code: 'webhook_not_configured', status: 503 });
+  }
+  const body = JSON.stringify(bodyObj);
+  const headers = {
+    'Content-Type': 'application/json',
+    'X-Roots-Signature': signWebhook(body)
+  };
+  if (process.env.GROK_WEBHOOK_SECRET) {
+    headers.Authorization = 'Bearer ' + process.env.GROK_WEBHOOK_SECRET;
   }
   let res;
   try {
     res = await fetch(url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + secret
-      },
-      body: JSON.stringify(bodyObj),
+      headers: headers,
+      body: body,
       redirect: 'error',
       signal: AbortSignal.timeout(10000)
     });
@@ -272,6 +286,7 @@ function envelope(inviteId, action, payload) {
 
 function friendly(err) {
   if (!err) return 'Something went wrong.';
+  if (err.code === 'signing_secret_missing') return 'GROK_WEBHOOK_SIGNING_SECRET is not set.';
   if (err.code === 'webhook_not_configured') return 'Your answers are saved on this phone, but the researcher is not connected yet. Try again in a little while.';
   if (err.code === 'webhook_failed') return 'We could not reach your researcher. Your draft is still on this phone. Try again.';
   if (err.code === 'too_large') return 'That is too large to send.';
