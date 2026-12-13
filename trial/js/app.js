@@ -10,7 +10,7 @@
     });
   };
   const SHARE_TEXT = "I'm in a private family-tree trial. I can't forward my link. Each person gets their own from Jeff. If you're a sibling or a spouse and want to add what you know, ask Jeff and he'll send you a link.";
-  const TREE_CTA = 'Unlock your whole tree — $19 (proposed), includes 10 credits';
+  const TREE_CTA = 'Unlock your whole tree';
   const NS = 'http://www.w3.org/2000/svg';
   const S = {
     screen: 'boot',
@@ -370,10 +370,8 @@
   };
 
   function navItems() {
-    const items = [['people', 'People']];
-    if (S.entry) items.push(['timeline', 'Timeline'], ['places', 'Map'], ['walls', 'Walls']);
-    items.push(['ask', 'Ask'], ['more', 'More']);
-    return items;
+    if (!S.entry) return [['people', 'People']];
+    return [['people', 'People'], ['timeline', 'Timeline'], ['places', 'Places'], ['walls', 'Walls'], ['ask', 'Ask'], ['more', 'More']];
   }
 
   function fillNav() {
@@ -389,15 +387,14 @@
   function scoreBits() {
     const fam = S.family || {};
     const pct = fam.completion_pct;
-    const finish = W.creditsToFinish(P.wallsOpen(fam));
     let score = '';
     if (typeof pct === 'number') {
-      score = '<p class="scoreline"><b>' + esc(String(pct)) + '%</b> complete · ' + esc(String(finish)) + ' credits to finish</p>';
+      score = '<p class="scoreline"><b>' + esc(String(pct)) + '%</b> complete</p>';
     }
     const nextText = P.text(fam.next_best_action).trim();
     const next = nextText ? '<p class="nextbest">' + esc(nextText) + '</p>' : '';
     const ex = S.example ? '<p class="exbanner">Example preview, not your family. <button type="button" class="textlink" data-act="leave-example">Back to your trial</button></p>' : '';
-    return '<p class="freebanner">Trial: payment skipped</p>' + score + next + ex;
+    return score + next + ex;
   }
   function syncStrip() {
     const strip = $('#strip');
@@ -412,10 +409,7 @@
     $('#brandName').textContent = meta.title || 'Your family';
     $('#brandSub').textContent = S.example ? 'Example preview' : (S.invite.label || 'Private trial');
     const pct = S.family.completion_pct;
-    const bal = S.ledger.balance;
-    const finish = W.creditsToFinish(P.wallsOpen(S.family));
-    $('#stats').innerHTML = '<div class="stat"><b>' + esc(String(bal)) + '</b><span>credits</span></div>' +
-      (typeof pct === 'number' ? '<div class="stat"><b>' + esc(String(pct)) + '%</b><span>complete</span></div><div class="stat"><b>' + esc(String(finish)) + '</b><span>to finish</span></div>' : '');
+    $('#stats').innerHTML = typeof pct === 'number' ? '<div class="stat"><b>' + esc(String(pct)) + '%</b><span>complete</span></div>' : '';
     const strip = $('#strip');
     strip.hidden = false;
     strip.innerHTML = scoreBits();
@@ -465,12 +459,12 @@
     lines.forEach(function (line) {
       const group = people().filter(function (p) { return p.line === line.id; }).sort(function (a, b) { return (a.gen || 0) - (b.gen || 0); });
       if (!group.length) return;
-      html += '<div class="lineblock" style="' + tone(line.color || '#c9a45c') + '"><h2><i></i>' + esc(line.label || line.id) + '</h2><div class="pgrid">' + group.map(cardHTML).join('') + '</div>' + researchButton(line.id) + '</div>';
+      html += '<div class="lineblock" style="' + tone(line.color || '#c9a45c') + '"><h2><i></i>' + esc(line.label || line.id) + '</h2><div class="pgrid">' + group.map(cardHTML).join('') + '</div></div>';
     });
     const walls = P.wallsOpen(S.family);
     if (walls.length) {
       html += '<div class="wallnote"><h2 class="vh" style="font-size:32px">Still open</h2><div class="wgrid">' + walls.map(function (w) {
-        return '<div class="wcard open"><h3>' + esc(w.title || 'Open question') + '</h3><p>' + esc(w.detail || '') + '</p>' + researchButton(w.id || w.line) + '</div>';
+        return '<div class="wcard open"><h3>' + esc(w.title || 'Open question') + '</h3><p>' + esc(w.detail || '') + '</p></div>';
       }).join('') + '</div></div>';
     }
     host.innerHTML = html + '</div>';
@@ -483,14 +477,6 @@
         card.style.display = !q || hay.indexOf(q) !== -1 ? '' : 'none';
       });
     });
-  }
-  function researchButton(lineId) {
-    if (S.ledger.research_rounds.indexOf(lineId) !== -1) {
-      return '<p class="asked">Requested, your researcher will add it</p>';
-    }
-    const cost = W.COSTS.research_round;
-    const short = S.ledger.balance < cost;
-    return '<div class="line-actions"><button type="button" data-act="research" data-line="' + esc(lineId) + '"' + (short ? ' disabled' : '') + '>Research this branch — ' + cost + ' credits</button></div>';
   }
   function cardHTML(p) {
     const open = cardOpen(p);
@@ -628,8 +614,8 @@
     const open = P.wallsOpen(S.family);
     const fellBag = S.family && S.family.walls && typeof S.family.walls === 'object' && !Array.isArray(S.family.walls) ? S.family.walls.fell : [];
     const fell = P.list(fellBag);
-    let html = '<div class="wrap"><h1 class="vh">Brick walls</h1><p class="vsub">A brick wall is a spot where the records run out, for now.</p><div class="wgrid">' + open.map(function (w) {
-      return '<div class="wcard open"><h3>' + esc(w.title || 'Open question') + '</h3><p>' + esc(w.detail || '') + '</p>' + researchButton(w.id || w.line) + '</div>';
+    let html = '<div class="wrap"><h1 class="vh">What we\'re still digging into</h1><p class="vsub">A brick wall is a spot where the records run out, for now. Research continues after the tree is unlocked.</p><div class="wgrid">' + open.map(function (w) {
+      return '<div class="wcard open"><h3>' + esc(w.title || 'Open question') + '</h3><p>' + esc(w.detail || '') + '</p></div>';
     }).join('') + '</div>';
     if (fell.length) {
       html += '<h1 class="vh" style="font-size:32px;margin-top:36px">Walls that fell</h1><div class="wgrid">' + fell.map(function (w) {
@@ -663,12 +649,7 @@
     const uploads = S.example ? (S.localUploads || []) : (readStore(k('uploads')) || []);
     const bookOn = W.bookAvailable(S.family && S.family.completion_pct);
     const asked = S.example ? S.bookAsked : !!readStore(k('book'));
-    const entries = (S.ledger.entries || []).slice().reverse();
-    host.innerHTML = '<div class="wrap"><h1 class="vh">Your trial</h1><p class="vsub">' + esc(S.invite.label || '') + (S.example ? ' · example preview' : '') + '. Credits stay on this phone.</p>' +
-      '<section class="panel"><h2>' + esc(String(S.ledger.balance)) + ' credits</h2><p class="freebanner">Trial: payment skipped</p><ul class="ledger">' + entries.map(function (entry) {
-        const sign = entry.delta > 0 ? '+' : '';
-        return '<li><span>' + esc(reasonText(entry)) + '<br><small style="color:var(--mut)">' + esc(when(entry.at)) + '</small></span><b class="' + (entry.delta < 0 ? 'neg' : 'pos') + '">' + sign + esc(String(entry.delta)) + '</b></li>';
-      }).join('') + '</ul></section>' +
+    host.innerHTML = '<div class="wrap"><h1 class="vh">Your trial</h1><p class="vsub">' + esc(S.invite.label || '') + (S.example ? ' · example preview' : '') + '</p>' +
       '<section class="panel"><h2>Add a photo or document</h2><p class="lede">One file at a time, up to 4 MB. Photos are reduced so they can be sent. Your researcher receives the file and the caption.</p><form id="upform"><label class="fld"><span>File</span><input name="file" type="file" accept="image/*,.pdf,.png,.jpg,.jpeg,.webp,.gif" required></label><label class="fld"><span>Caption</span><input name="caption" type="text" maxlength="1000" placeholder="Who, when, or what this is" required></label><button class="ibtn" type="submit">Send file</button></form>' +
       (uploads.length ? '<div class="qa" style="margin-top:12px">' + uploads.map(function (u) {
         return '<article><h3>' + esc(u.filename) + '</h3><p>' + esc(u.caption || '') + ' · Received</p></article>';
@@ -680,17 +661,6 @@
         : '<section class="bookcard locked"><h2>Heirloom book</h2><p class="price">unlocks at 80%</p><p class="lede">The book card opens when the tree reaches 80% complete.</p></section>') +
       '</div>';
   }
-  function reasonText(entry) {
-    if (entry.reason === 'trial_grant') return 'Trial credits';
-    if (entry.reason === 'research_round') return 'Research round';
-    return entry.reason || 'Credit';
-  }
-  function when(iso) {
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return iso || '';
-    return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  }
-
   function svgEl(name, attrs, parent) {
     const node = document.createElementNS(NS, name);
     Object.keys(attrs || {}).forEach(function (key) {
@@ -841,6 +811,11 @@
     });
     const placedLabels = [];
     const labelJobs = [];
+    journeys.forEach(function (j) {
+      P.list(j && j.stops).forEach(function (pid) {
+        if (S.family.places && S.family.places[pid]) seenPlaces[pid] = S.family.places[pid];
+      });
+    });
     Object.keys(seenPlaces).forEach(function (pid) {
       const pt = placePoint(pid);
       if (!pt) return;
@@ -854,7 +829,7 @@
         if (Math.abs(prev.x - lx) < cam.w / 4.5 && Math.abs(prev.y - ly) < cam.w / 24) ly = prev.y + cam.w / 22;
       });
       placedLabels.push({ x: lx, y: ly });
-      labelJobs.push({ x: lx, y: ly, name: pt.place.name, size: Math.max(11, cam.w / 48).toFixed(1) });
+      labelJobs.push({ x: lx, y: ly, name: P.text(pt.place.name) || 'Place', size: Math.max(11, cam.w / 48).toFixed(1) });
     });
     const byPlace = {};
     visiblePeople().forEach(function (p) {
@@ -915,7 +890,7 @@
           return '<i title="' + esc(label(p.name)) + '">' + esc(initials(p)) + '</i>';
         }).join('') : '<i>Locked</i>') + '</div></div>';
     }).join('');
-    host.innerHTML = '<div class="jhead"><h2>Where they went</h2><p>Routes come from the family file. Locked people stay off the map. A grey route is still waiting.</p><div class="maplegend"><span><i class="circ"></i>Circle: a person who has died</span><span><i class="dia"></i>Diamond: living</span></div><div class="jquick"><button type="button" data-z="fit">Fit the family</button></div></div>' + cards;
+    host.innerHTML = '<div class="jhead"><h2>Where they went</h2><p>Every route comes from the family file. Tap a route to fit those places. Drag the map, scroll or pinch to zoom.</p><div class="maplegend"><span><i class="circ"></i>Circle: a person who has died</span><span><i class="dia"></i>Diamond: living</span></div><div class="jquick"><button type="button" data-z="fit">Whole map</button></div></div>' + cards;
   }
   function bindMap(vp, svg) {
     let drag = null;
@@ -1012,20 +987,10 @@
   }
   function showCheckout() {
     setMode('flow');
-    $('#main').innerHTML = '<div class="gatecard" id="checkout"><h1>Unlock your whole tree</h1><p class="price">$19 (proposed), includes 10 credits</p><p class="lede">Trial: payment skipped</p></div>';
+    $('#main').innerHTML = '<div class="gatecard" id="checkout"><h1>Unlock your whole tree</h1><p class="price">$19 (proposed)</p><p class="lede">Trial: payment skipped</p></div>';
   }
-  async function runCheckout(follow) {
-    if (S.entry) {
-      if (follow && follow.action === 'research_round') return spend('research_round', follow.id);
-      return;
-    }
-    if (follow && follow.action === 'research_round') {
-      const preview = W.spend(S.ledger, { action: 'research_round', id: follow.id });
-      if (!preview.ok && !preview.already) {
-        toast('That costs ' + preview.cost + ' credits and you have ' + preview.balance + '. You\'re ' + preview.shortfall + ' short.');
-        return;
-      }
-    }
+  async function runCheckout() {
+    if (S.entry) return;
     const shownAt = Date.now();
     showCheckout();
     try {
@@ -1047,32 +1012,11 @@
       S.entry = true;
       const wait = 2000 - (Date.now() - shownAt);
       if (wait > 0) await pause(wait);
-      if (follow && follow.action === 'research_round') await spend('research_round', follow.id);
       showApp();
     } catch (error) {
       toast(error.message);
       showApp();
     }
-  }
-  async function spend(action, id) {
-    const result = W.spend(S.ledger, { action: action, id: id });
-    if (!result.ok) {
-      toast('That costs ' + result.cost + ' credits and you have ' + result.balance + '. You\'re ' + result.shortfall + ' short.');
-      return;
-    }
-    if (result.already) return;
-    if (!S.example) {
-      const out = await api('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'research_round', payload: { line_id: id } }) });
-      if (!out.res.ok) throw new Error((out.data && out.data.message) || 'Could not send that.');
-    }
-    S.ledger = result.ledger;
-    saveLedger();
-    toast('Requested, your researcher will add it');
-    const view = S.view;
-    const profile = S.profileId;
-    showApp();
-    showView(view, false);
-    if (profile) openProfile(profile, true);
   }
 
   async function submitIntake(form) {
@@ -1331,16 +1275,8 @@
       return;
     }
     if (act === 'entry') {
-      try { await runCheckout(null); }
+      try { await runCheckout(); }
       catch (error) { toast(error.message); }
-      return;
-    }
-    if (act === 'research') {
-      const id = node.dataset.line;
-      try {
-        if (!S.entry) await runCheckout({ action: 'research_round', id: id });
-        else await spend('research_round', id);
-      } catch (error) { toast(error.message); }
       return;
     }
     if (act === 'book') return requestBook();

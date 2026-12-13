@@ -416,16 +416,37 @@ async function handleAction(req, res) {
     const status = problem.indexOf('4 MB') !== -1 ? 413 : 422;
     return send(res, status, { ok: false, error: status === 413 ? 'too_large' : 'validation', message: problem });
   }
-  if (body.action === 'entry_unlock' || body.action === 'research_round') {
+  if (body.action === 'entry_unlock') {
+    let open = false;
+    try {
+      open = entryRowOpen(await readEntryMap(), session.id);
+    } catch (err) {
+      console.error('trial entry state failed');
+      return send(res, 500, { ok: false, error: 'entry_state', message: 'Could not save the unlock. Try again.' });
+    }
+    if (!open) {
+      try {
+        await postWebhook(envelope(session.id, 'research_round', { line_id: 'all' }));
+      } catch (err) {
+        console.error('trial webhook failed');
+        return send(res, 502, { ok: false, error: 'webhook', message: 'Could not start research. Try again.' });
+      }
+      try {
+        await markEntry(session.id);
+      } catch (err) {
+        console.error('trial entry state failed');
+        return send(res, 500, { ok: false, error: 'entry_state', message: 'Could not save the unlock. Try again.' });
+      }
+    }
+    return send(res, 200, { ok: true, entry_unlocked: true });
+  }
+  if (body.action === 'research_round') {
     try {
       await markEntry(session.id);
     } catch (err) {
       console.error('trial entry state failed');
       return send(res, 500, { ok: false, error: 'entry_state', message: 'Could not save the unlock. Try again.' });
     }
-  }
-  if (body.action === 'entry_unlock') {
-    return send(res, 200, { ok: true, entry_unlocked: true });
   }
   await postWebhook(envelope(session.id, body.action, body.payload));
   return send(res, 200, { ok: true, entry_unlocked: body.action === 'research_round' ? true : undefined });
@@ -453,17 +474,12 @@ function blobApi() {
 
 async function readEntryBlob() {
   const blob = blobApi();
-  const found = await blob.list({ prefix: ENTRY_BLOB, limit: 10 });
-  const item = (found.blobs || []).filter(function (row) { return row.pathname === ENTRY_BLOB; })[0];
-  if (!item) return emptyEntryMap();
-  const download = item.downloadUrl || item.url;
-  const res = await fetch(download, {
-    headers: { authorization: 'Bearer ' + process.env.BLOB_READ_WRITE_TOKEN },
-    cache: 'no-store'
-  });
-  if (res.status === 404) return emptyEntryMap();
-  if (!res.ok) throw new Error('entry_store_failed');
-  const data = await res.json();
+  const result = await blob.get(ENTRY_BLOB, { access: 'private', useCache: false });
+  if (!result || !result.stream) return emptyEntryMap();
+  const text = await new Response(result.stream).text();
+  let data;
+  try { data = JSON.parse(text); }
+  catch (err) { return emptyEntryMap(); }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return emptyEntryMap();
   return data;
 }
@@ -471,11 +487,10 @@ async function readEntryBlob() {
 async function writeEntryBlob(map) {
   const blob = blobApi();
   await blob.put(ENTRY_BLOB, JSON.stringify(map), {
-    access: 'public',
+    access: 'private',
     allowOverwrite: true,
     addRandomSuffix: false,
-    contentType: 'application/json',
-    cacheControlMaxAge: 60
+    contentType: 'application/json'
   });
 }
 
@@ -522,10 +537,9 @@ async function entryUnlocked(id) {
 async function markEntry(id) {
   if (!ID_RE.test(id)) throw new Error('entry_store_failed');
   const map = Object.assign({}, await readEntryMap());
-  if (!entryRowOpen(map, id)) {
-    map[id] = { entry_unlocked: true, at: new Date().toISOString() };
-    await writeEntryMap(map);
-  }
+  if (entryRowOpen(map, id)) return false;
+  map[id] = { entry_unlocked: true, at: new Date().toISOString() };
+  await writeEntryMap(map);
   return true;
 }
 

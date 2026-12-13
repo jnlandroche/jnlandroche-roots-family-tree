@@ -114,7 +114,7 @@ The file matches the prototype model for people, photos, bios, places, and sourc
 
 `completion_pct` is a number from 0 to 100. The heirloom book card stays locked under 80 and shows "unlocks at 80%". At 80 or above it shows "$129 proposed, trial: request a proof".
 
-`est_credits_to_complete` may stay in the file. The page ignores it. Credits to finish are `5 ×` the number of open walls, shown beside the percent.
+`est_credits_to_complete` may stay in the file. The page ignores it and shows the completion percent.
 
 ### Person
 
@@ -124,7 +124,7 @@ People are an object keyed by id.
 | --- | --- |
 | `id`, `name`, `short`, `relation`, `line`, `gen`, `kind`, `years` | Same idea as the prototype. `line` matches a line id. `years` is a display string such as `1928–2014`. |
 | `place` | Id of a place in `places`. The map pin uses that place's latitude and longitude. |
-| `locked` | `true` hides the name, photo, dates, and place until the whole tree is unlocked. The peek card shows `teaser.relation`, `teaser.blurb`, and one button: `Unlock your whole tree — $19 (proposed), includes 10 credits`. |
+| `locked` | `true` hides the name, photo, dates, and place until the whole tree is unlocked. The peek card shows `teaser.relation`, `teaser.blurb`, and one button: `Unlock your whole tree`. |
 | `is_living` and `living` | `true` for a living person. The signed-in family sees the Living badge and a diamond pin. |
 | `teaser` | `{ "relation": "Mother's mother", "blurb": "One sentence that does not name them." }` |
 | `bio` | Life story. A locked card's bio, facts, and photos are omitted from `GET /api/family` until that invite is entry-unlocked. |
@@ -136,9 +136,9 @@ People are an object keyed by id.
 | `photos_locked_count` | Optional leftover count. The page does not sell photos one at a time. |
 | `parents`, `siblings`, `children` | Arrays of person ids. |
 
-Before entry, the family sees the peek: blurred locked cards, and no map, timeline, or walls tab. One checkout step unlocks the whole tree. In this trial that step says `Trial: payment skipped` and completes immediately. It does not charge the credit wallet. The flag is stored for that invite (a private Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, otherwise a local JSON file). A reload or another device with the same invite sees the unlocked tree.
+Before entry, the family sees the peek: blurred locked cards, and no map, timeline, or walls tab. One checkout step unlocks the whole tree. In this trial that step says `Trial: payment skipped` and completes immediately. The flag is stored for that invite (a private Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, otherwise a local JSON file). A reload or another device with the same invite sees the unlocked tree.
 
-After entry, the page matches the full site: the travel map with places and journeys, every person card with bio, facts, and sources, every listed photo, the timeline, and the open-walls list. Each open wall has `Research this branch — 5 credits`.
+After entry, the page matches the full site: People, Timeline, Places (the travel map with places and journey routes), Walls titled "What we're still digging into", Ask, and More (uploads and the book). Every person card shows the bio, facts, sources, and listed photos. The walls list is read-only. Unlocking sends one `research_round` webhook with `{ "line_id": "all" }`. A second unlock does not send it again.
 
 An unlocked person (`locked: false`) shows the bio, facts, sources, and unlocked photos during the peek. Photos marked `locked: true` stay out until entry.
 
@@ -158,25 +158,22 @@ An unlocked person (`locked: false`) shows the bio, facts, sources, and unlocked
 
 After entry, the map shows every person. Living people use a diamond. People who have died use a circle.
 
-## Credits
+## Unlock
 
-Prices on the page are proposed. The tree unlock copy is `$19 (proposed), includes 10 credits`. The book stays `$129 proposed, trial: request a proof` at 80% or above, and `unlocks at 80%` below that.
+Prices on the page are proposed. The only button is `Unlock your whole tree`. The checkout step shows `$19 (proposed)` and `Trial: payment skipped`, then completes immediately. The book stays `$129 proposed, trial: request a proof` at 80% or above, and `unlocks at 80%` below that.
 
-The wallet still starts at 30 test credits on that phone, under the key `rootsTrial.v1.<invite id>.ledger`. The banner says `Trial: payment skipped`. Those 30 credits are the test balance. They are not reset to the 10 credits named in the proposed price.
+The page does not show a credit balance or a per-branch research button. The completion percent stays visible.
 
-Credits are spent only on research. The button is `Research this branch — 5 credits`. The first time someone clicks it before entry, the same checkout runs, the tree unlocks, and then the research webhook fires. Later clicks only send the research round.
+| Action | Webhook `action` | Payload |
+| --- | --- | --- |
+| Unlock the whole tree, first time only | `research_round` | `{ "line_id": "all" }` |
+| Question | `question` | `{ "text" }` |
+| Upload | `upload` | `{ "filename", "content_type", "caption", "data_base64" }` |
+| Book proof | `book_request` | `{ "completion_pct", "note" }` |
 
-| Action | Cost | Webhook `action` | Payload |
-| --- | --- | --- | --- |
-| Unlock the whole tree | 0 (proposed $19, skipped in trial) | none (`entry_unlock` is saved, not forwarded) | `{}` |
-| Research a branch | 5 | `research_round` | `{ "line_id" }` |
-| Question | 0 | `question` | `{ "text" }` |
-| Upload | 0 | `upload` | `{ "filename", "content_type", "caption", "data_base64" }` |
-| Book proof | 0 | `book_request` | `{ "completion_pct", "note" }` |
+`unlock_card` and `unlock_photos` are rejected. A second unlock does not send another research round. New finds you publish are already unlocked.
 
-`unlock_card` and `unlock_photos` are rejected. The browser refuses a research round it cannot afford, and it does not charge twice for the same line id. The spend is saved only after the webhook accepts the POST. The page then says "Requested, your researcher will add it". New finds you publish are already unlocked.
-
-There is no server-side credit balance. The ledger stays on the device. The entry-unlocked flag does not. It is stored for the invite id only, as `{ "entry_unlocked": true, "at": "<ISO time>" }`, with no family facts in that record.
+The entry-unlocked flag is stored for the invite id only, as `{ "entry_unlocked": true, "at": "<ISO time>" }`, with no family facts in that record. In production that record is a private Vercel Blob. Locally it is the JSON file named by `ENTRY_STATE_PATH`, or `data/entry-state.json`.
 
 ## What the webhook receives
 

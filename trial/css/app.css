@@ -124,7 +124,7 @@ details summary{cursor:pointer;color:var(--ink2);font-weight:600;margin-top:14px
 .still *{transition:none!important;animation:none!important}
 @media (max-width:860px){
  :root{--topH:56px}
- .top{padding:0 14px;gap:10px}.tabs{display:none}.bt small{display:none}.bt b{font-size:17px;white-space:nowrap}.stats{display:none!important}.mark{width:34px;height:34px;font-size:19px;border-radius:11px}.stats{gap:12px}.stat b{font-size:17px}.stat span{font-size:8.5px}.stat:nth-child(n+3){display:none}
+ .top{padding:0 14px;gap:10px}.tabs{display:none}.bt small{display:none}.bt b{font-size:17px;white-space:nowrap}.mark{width:34px;height:34px;font-size:19px;border-radius:11px}.stats{gap:8px}.stat b{font-size:17px}.stat span{font-size:8.5px}
  .bottombar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:35;background:rgba(14,19,29,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
  .bottombar a{flex:1;text-decoration:none;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:700;padding:5px 0;border-radius:12px}.bottombar a span{font-size:19px;line-height:1}.bottombar a.on{color:#fbf6ea;background:rgba(243,234,216,.08)}
  .crumbs{left:12px;top:calc(var(--topH) + 8px);flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 24px);pointer-events:auto;scrollbar-width:none}.crumbs button{flex:none}.crumbs .lab{display:none}

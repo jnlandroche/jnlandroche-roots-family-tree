@@ -126,8 +126,9 @@ function checkFiles() {
   assert(vercel.routes.some(function (r) { return r.src === '/invites.json' && r.dest === '/api/hidden'; }), 'invites.json goes to the 404 handler');
   assert(fs.existsSync(path.join(root, 'scripts', 'encrypt-family.js')), 'encrypt script exists');
   assert(html.includes('js/present.js'), 'present script is loaded');
-  assert(appJs.includes('Unlock your whole tree — $19 (proposed), includes 10 credits'), 'tree unlock copy');
-  assert(appJs.includes('Research this branch — ') && appJs.includes("credits</button>"), 'research copy');
+  assert(appJs.includes('Unlock your whole tree'), 'tree unlock copy');
+  assert(appJs.indexOf('Research this branch') === -1, 'research buttons are gone');
+  assert(appJs.includes('still digging into'), 'open walls stay on the page');
   assert(appJs.includes('Trial: payment skipped'), 'trial payment copy');
   assert(appJs.indexOf('unlock_card') === -1 && appJs.indexOf('unlock_photos') === -1, 'per-card unlocks are gone from the page');
   assert(vercel.routes.some(function (r) { return r.src === '/data/entry-state.json' && r.dest === '/api/hidden'; }), 'entry state file is not public');
@@ -456,7 +457,13 @@ async function main() {
         body: { action: 'entry_unlock', payload: {} }
       });
       assert(entered.status === 200 && entered.json && entered.json.entry_unlocked === true, 'entry unlock succeeds');
-      assert(hits.length === hitsBeforeEntry, 'entry unlock does not call the webhook');
+      assert(hits.length === hitsBeforeEntry + 1, 'entry unlock fires one research round');
+      assert(hits[hits.length - 1].body.action === 'research_round' && hits[hits.length - 1].body.payload && hits[hits.length - 1].body.payload.line_id === 'all', 'research covers the whole tree');
+      const againUnlock = await request(port, 'POST', '/api/action', {
+        headers: { Cookie: pair },
+        body: { action: 'entry_unlock', payload: {} }
+      });
+      assert(againUnlock.status === 200 && hits.length === hitsBeforeEntry + 1, 'a second unlock does not research again');
       const opened = await request(port, 'GET', '/api/family', { headers: { Cookie: pair } });
       assert(opened.json && opened.json.entry_unlocked === true, 'entry unlock sticks on the next read');
       assert(opened.raw.indexOf('Hidden sample bio') !== -1, 'entry unlock returns the full card');
