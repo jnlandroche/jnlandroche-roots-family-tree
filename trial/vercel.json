@@ -12,11 +12,11 @@
     },
     "api/family.js": {
       "maxDuration": 15,
-      "includeFiles": "data/families/*.json"
+      "includeFiles": "data/families/*"
     },
     "api/media.js": {
       "maxDuration": 15,
-      "includeFiles": "data/families/media/**"
+      "includeFiles": "data/families/**"
     }
   },
   "routes": [
@@ -30,6 +30,7 @@
       "continue": true
     },
     { "src": "/data/families/(.*)", "status": 404 },
+    { "src": "/trial/data/families/(.*)", "status": 404 },
     { "src": "/invites.json", "status": 404 },
     { "src": "/api/(.*)", "dest": "/api/$1" },
     { "handle": "filesystem" }

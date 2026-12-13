@@ -8,6 +8,7 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const wallet = require(path.join(root, 'js', 'wallet.js'));
+const present = require(path.join(root, 'js', 'present.js'));
 let failed = 0;
 
 function assert(cond, msg) {
@@ -78,7 +79,15 @@ function checkFiles() {
     hash: 'aa1f8501f90250a7673160385e92a1f9e494726b3e298b440100c5c4cbf7f9f4',
     label: 'Trial family 1'
   }]), 'invites.json must be exactly the fam01 hash entry');
-  assert(!fs.existsSync(path.join(root, 'data', 'families', 'fam01.json')), 'do not create fam01.json');
+  assert(!fs.existsSync(path.join(root, 'data', 'families', 'fam01.json')), 'do not commit plaintext fam01.json');
+  const encFile = path.join(root, 'data', 'families', 'fam01.json.enc');
+  assert(fs.existsSync(encFile), 'fam01 ciphertext file exists');
+  const encRaw = fs.readFileSync(encFile, 'utf8').replace(/\s/g, '');
+  assert(/^[A-Za-z0-9+/]+={0,2}$/.test(encRaw) && encRaw.length > 40, 'fam01 ciphertext is base64');
+  assert(encRaw.indexOf('{') === -1, 'fam01 ciphertext is not JSON text');
+  ['goffstown_main_st_2014.jpg', 'saugus_town_hall.jpg', 'manchester_elm_st_c1907.jpg', 'wentworth_town_hall.jpg', 'manchester_elm_st_1930s.jpg', 'hugh_evans_tontoquonian_1930.jpg', 'wentworth_common.jpg', 'rumney_town_hall.jpg', 'amoskeag_mill_no2.jpg'].forEach(function (name) {
+    assert(fs.existsSync(path.join(root, 'data', 'families', 'media', 'fam01', name)), 'missing photo ' + name);
+  });
 
   const example = JSON.parse(fs.readFileSync(path.join(root, 'data', 'families', '_example.json'), 'utf8'));
   assert(example.example === true, 'example file is labeled example');
@@ -110,6 +119,26 @@ function checkFiles() {
   });
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert(pkg.engines && pkg.engines.node === '24.x', 'node 24 engine');
+  assert(vercel.functions['api/family.js'].includeFiles === 'data/families/*', 'family function bundles ciphertext');
+  assert(vercel.functions['api/media.js'].includeFiles === 'data/families/**', 'media function can read ciphertext');
+  assert(vercel.routes.some(function (r) { return r.src === '/data/families/(.*)' && r.status === 404; }), 'data families 404');
+  assert(vercel.routes.some(function (r) { return r.src === '/trial/data/families/(.*)' && r.status === 404; }), 'trial data families 404');
+  assert(fs.existsSync(path.join(root, 'scripts', 'encrypt-family.js')), 'encrypt script exists');
+  assert(html.includes('js/present.js'), 'present script is loaded');
+}
+
+function checkPresent() {
+  const view = present.factView({ t: 'born', v: 'A sample fact', c: 'likely', s: 'S1', n: 'note', sweep: true });
+  assert(view && view.v === 'A sample fact' && view.c === 'LIKELY' && view.s === 'S1', 'fact object uses v and a confidence tag');
+  assert(present.factView({ t: 'lead', v: 'A sample lead', c: 'LEAD' }).c === 'LEAD', 'LEAD tag');
+  assert(present.factView({ t: 'ok', v: 'A sample fact', c: 'MAYBE' }).c === '', 'unknown confidence is not a tag');
+  assert(present.factView('plain') === null && present.factView(null) === null, 'non-object facts are skipped');
+  assert(present.list({ not: 'an array' }).length === 0 && present.list(null).length === 0, 'non-arrays do not crash');
+  const meta = present.metaView({ meta: { title: 'Enc sample', subtitle: 'A local fixture', extra: 1 }, sweep: true });
+  assert(meta.title === 'Enc sample' && meta.subtitle === 'A local fixture', 'meta title and subtitle');
+  assert(present.wallsOpen({ walls: { open: [{ title: 'x' }], extra: true } }).length === 1, 'walls.open is a list');
+  assert(present.wallsOpen({ walls: [{ title: 'y' }] }).length === 1, 'walls array is a list');
+  assert(present.text({ nope: 1 }) === '', 'unknown values stay blank');
 }
 
 function checkWallet() {
@@ -141,6 +170,7 @@ function checkWallet() {
 async function main() {
   checkFiles();
   checkWallet();
+  checkPresent();
 
   const token = 'good-token-for-tests';
   const hash = crypto.createHash('sha256').update(token, 'utf8').digest('hex');
@@ -189,6 +219,7 @@ async function main() {
   assert(serverApi.base64DecodedLength('not base64') === null, 'bad base64 length');
   assert(serverApi.ID_RE.test('_example') === false, '_example is not an invite id');
 
+  delete process.env.FAMILY_DATA_KEY;
   const app = createServer();
   const port = await listen(app);
 
@@ -304,6 +335,86 @@ async function main() {
     assert(hiddenInvites.status === 404, 'invites.json is not a public file');
     const hiddenFamily = await request(port, 'GET', '/data/families/_example.json');
     assert(hiddenFamily.status === 404, 'family json is not a public file');
+    const hiddenEnc = await request(port, 'GET', '/data/families/fam01.json.enc');
+    assert(hiddenEnc.status === 404 && hiddenEnc.raw.length < 80, 'ciphertext is not a public file');
+    const hiddenTrialEnc = await request(port, 'GET', '/trial/data/families/fam01.json.enc');
+    assert(hiddenTrialEnc.status === 404 && hiddenTrialEnc.raw.length < 80, 'trial ciphertext path is not public');
+
+    const sampleKey = crypto.randomBytes(32).toString('hex');
+    const sample = {
+      status: 'peek_ready',
+      completion_pct: 11,
+      est_credits_to_complete: 4,
+      estimate_note: 'sample only',
+      next_best_action: 'Look at the sample line.',
+      meta: { title: 'Enc sample', subtitle: 'A local fixture', extra: true },
+      lines: [{ id: 'sample', label: 'Sample line', color: '#c9a45c' }],
+      sweep: { ignored: true },
+      people: {
+        pat: {
+          id: 'pat',
+          name: 'Pat Placeholder',
+          relation: 'you',
+          line: 'sample',
+          locked: false,
+          is_living: false,
+          living: false,
+          bio: 'A sample person used to test decryption.',
+          military: 'Sample unit.',
+          props: [['Born', 'Sample town']],
+          facts: [{ t: 'born', v: 'A sample fact', c: 'CONFIRMED', s: 'S1', n: 'sample note' }],
+          leads: [{ t: 'story', v: 'A sample lead', c: 'LEAD' }],
+          fun: [{ t: 'note', v: 'A sample aside', c: 'LIKELY' }],
+          parents: [],
+          children: [],
+          photos: []
+        }
+      },
+      places: {},
+      journeys: [],
+      qa: []
+    };
+    const familiesDir = path.join(root, 'data', 'families');
+    const plainPath = path.join(familiesDir, 'testfam.json');
+    const encPath = path.join(familiesDir, 'testfam.json.enc');
+    const scriptInput = path.join(dir, 'sample.json');
+    const scriptOut = path.join(dir, 'sample.json.enc');
+    fs.writeFileSync(scriptInput, JSON.stringify(sample));
+    const { spawnSync } = require('child_process');
+    const encrypted = spawnSync(process.execPath, [path.join(root, 'scripts', 'encrypt-family.js'), scriptInput, 'testfam', scriptOut], {
+      env: Object.assign({}, process.env, { FAMILY_DATA_KEY: sampleKey }),
+      encoding: 'utf8'
+    });
+    assert(encrypted.status === 0, 'encrypt script exits 0');
+    assert((encrypted.stdout || '').indexOf('Enc sample') === -1 && (encrypted.stderr || '').indexOf('Enc sample') === -1, 'encrypt script does not print the sample');
+    try {
+      fs.writeFileSync(plainPath, JSON.stringify({ status: 'peek_ready', meta: { title: 'PLAINTEXT SHOULD NOT LOAD' }, people: {} }));
+      fs.copyFileSync(scriptOut, encPath);
+      process.env.FAMILY_DATA_KEY = sampleKey;
+      const loaded = await request(port, 'GET', '/api/family', { headers: { Cookie: pair } });
+      assert(loaded.status === 200 && loaded.json && loaded.json.family && loaded.json.family.meta.title === 'Enc sample', 'encrypted family loads');
+      assert(loaded.json.family.meta.title !== 'PLAINTEXT SHOULD NOT LOAD', 'plaintext family file is ignored');
+      assert(loaded.json.family.people.pat.facts[0].c === 'CONFIRMED' && loaded.json.family.people.pat.facts[0].v === 'A sample fact', 'fact objects round-trip');
+      assert(loaded.json.status === 'peek_ready', 'status comes from the ciphertext');
+      const wrongKey = crypto.randomBytes(32).toString('hex');
+      process.env.FAMILY_DATA_KEY = wrongKey;
+      const badKey = await request(port, 'GET', '/api/family', { headers: { Cookie: pair } });
+      assert(badKey.status === 200 && badKey.json && badKey.json.status === 'researching' && badKey.json.family === null, 'wrong key returns researching');
+      delete process.env.FAMILY_DATA_KEY;
+      const missingKey = await request(port, 'GET', '/api/family', { headers: { Cookie: pair } });
+      assert(missingKey.status === 200 && missingKey.json && missingKey.json.status === 'researching' && missingKey.json.family === null, 'missing key returns researching');
+      fs.unlinkSync(encPath);
+      process.env.FAMILY_DATA_KEY = sampleKey;
+      const plainOnly = await request(port, 'GET', '/api/family', { headers: { Cookie: pair } });
+      assert(plainOnly.status === 200 && plainOnly.json && plainOnly.json.status === 'researching' && plainOnly.json.family === null, 'plaintext-only family stays researching');
+      const lib = require(path.join(root, 'api', 'lib', 'server.js'));
+      const fam01 = lib.loadInviteFamily('fam01');
+      assert(fam01 === null, 'the published file does not open with the test key');
+    } finally {
+      delete process.env.FAMILY_DATA_KEY;
+      if (fs.existsSync(plainPath)) fs.unlinkSync(plainPath);
+      if (fs.existsSync(encPath)) fs.unlinkSync(encPath);
+    }
     const geo = await request(port, 'GET', '/data/geo.json');
     assert(geo.status === 200 && geo.raw[0] === '{', 'map geography is static');
     const home = await request(port, 'GET', '/');

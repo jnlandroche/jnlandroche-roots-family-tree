@@ -12,6 +12,7 @@ Set these in the Vercel project. Do not commit values. Names are listed in `.env
 | --- | --- | --- |
 | `GROK_WEBHOOK_URL` | yes, before intake works | Intake and actions are POSTed here. |
 | `GROK_WEBHOOK_SIGNING_SECRET` | yes, before intake works | Signs the raw JSON body. If it is missing, the API returns 500 and does not call the webhook. |
+| `FAMILY_DATA_KEY` | yes, before a real peek loads | 64 hex characters. Decrypts `data/families/<invite_id>.json.enc`. Never commit this value. |
 | `GROK_WEBHOOK_SECRET` | no | When set, the request also sends `Authorization: Bearer <secret>`. Leave it unset when the receiver only checks the signature. |
 | `SESSION_SECRET` | set in Vercel | Signs the session cookie. If it is missing, the cookie key is `GROK_WEBHOOK_SIGNING_SECRET`. |
 
@@ -59,19 +60,33 @@ Do not commit the token. Do not put it in this repo.
 
 ## Publish results
 
-Write the family file to:
+This repo is public. A real family's JSON names living people, so commit it only as ciphertext.
 
-`trial/data/families/<invite_id>.json`
+`FAMILY_DATA_KEY` is a 64-character hex string (32 bytes). It is set in Vercel for production and preview. Do not commit it, print it, or put it in a log.
 
-Put photos next to it:
+```bash
+FAMILY_DATA_KEY='<64 hex chars>' node trial/scripts/encrypt-family.js path/to/family.json fam02
+```
+
+That writes `fam02.json.enc` next to the input (or pass a third argument for the output path). The file is base64 of `12-byte IV || AES-256-GCM ciphertext || 16-byte tag`. The plaintext inside is the gzipped JSON. The additional authenticated data is the invite id as UTF-8, for example `fam02`.
+
+Move the ciphertext to:
+
+`trial/data/families/<invite_id>.json.enc`
+
+Delete the plaintext JSON before you commit. The API reads `<invite_id>.json.enc` for a real invite and does not read a plaintext `<invite_id>.json`. `_example.json` stays plaintext and is the only demo file. If the key is missing or the file does not decrypt, that invite sees research in progress and the server logs a short error with no family data.
+
+Put photos in:
 
 `trial/data/families/media/<invite_id>/<file>.jpg`
 
-In the JSON, `src` is `media/<invite_id>/<file>.jpg`. The page loads that through `/api/media`. Do not put a real family's photos in `assets/`. Files in `assets/` are public.
+In the JSON, `src` is `media/<invite_id>/<file>.jpg`. The page loads that through `/api/media` after the family file decrypts. Do not put a real family's photos in `assets/`. Files in `assets/` are public. `/data/families/` is not a public path, including `*.json.enc`.
 
-Commit to `main` and push. Vercel redeploys from that commit. Until the file exists, that invite sees "Your researcher is on it. Your free peek appears here, usually within a day."
+Commit to `main` and push. Vercel redeploys from that commit. Until the encrypted file exists, that invite sees "Your researcher is on it. Your free peek appears here, usually within a day."
 
-Do not add `fam01.json` until there is a real result for that invite. `_example.json` is fake and labeled example. The "Look at an example peek" button loads it. Unlocks on that preview stay in memory. They do not spend the real credit ledger and they do not call the webhook.
+`_example.json` is fake and labeled example. The "Look at an example peek" button loads it. Unlocks on that preview stay in memory. They do not spend the real credit ledger and they do not call the webhook.
+
+Extra keys on the family file are safe. Facts are objects `{ "t", "v", "c", "s", "n" }`. The page shows `v` and a tag from `c` when `c` is `CONFIRMED`, `LIKELY`, `LEAD`, `STORY`, or `SUPERSEDED`. `meta.title` and `meta.subtitle` are the heading when they are set.
 
 ## JSON schema
 

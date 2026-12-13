@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 const COOKIE = 'trial_session';
 const MAX_AGE = 30 * 24 * 60 * 60;
@@ -420,13 +421,66 @@ async function handleAction(req, res) {
   return send(res, 200, { ok: true });
 }
 
-function familyPath(id) {
+function familyKeyBuffer() {
+  const hex = process.env.FAMILY_DATA_KEY;
+  if (typeof hex !== 'string' || !hex.trim()) return null;
+  const trimmed = hex.trim();
+  if (!/^[0-9a-fA-F]{64}$/.test(trimmed)) return null;
+  return Buffer.from(trimmed, 'hex');
+}
+
+function encryptFamilyJson(jsonBuffer, inviteId, keyBuf) {
+  const gz = zlib.gzipSync(jsonBuffer);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', keyBuf, iv);
+  cipher.setAAD(Buffer.from(String(inviteId), 'utf8'));
+  const enc = Buffer.concat([cipher.update(gz), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([iv, enc, tag]).toString('base64');
+}
+
+function decryptFamilyBlob(b64, inviteId, keyBuf) {
+  const raw = Buffer.from(String(b64).replace(/\s/g, ''), 'base64');
+  if (raw.length < 12 + 16 + 1) {
+    throw new Error('short');
+  }
+  const iv = raw.subarray(0, 12);
+  const tag = raw.subarray(raw.length - 16);
+  const data = raw.subarray(12, raw.length - 16);
+  const decipher = crypto.createDecipheriv('aes-256-gcm', keyBuf, iv);
+  decipher.setAAD(Buffer.from(String(inviteId), 'utf8'));
+  decipher.setAuthTag(tag);
+  const gz = Buffer.concat([decipher.update(data), decipher.final()]);
+  const family = JSON.parse(zlib.gunzipSync(gz).toString('utf8'));
+  if (!family || typeof family !== 'object' || Array.isArray(family)) {
+    throw new Error('shape');
+  }
+  return family;
+}
+
+function encFamilyPath(id) {
   if (!ID_RE.test(id)) return null;
   const dir = path.resolve(familiesDir());
-  const file = path.resolve(dir, id + '.json');
-  if (file !== path.join(dir, id + '.json')) return null;
+  const file = path.resolve(dir, id + '.json.enc');
+  if (file !== path.join(dir, id + '.json.enc')) return null;
   if (!file.startsWith(dir + path.sep)) return null;
   return file;
+}
+
+function loadInviteFamily(id) {
+  const file = encFamilyPath(id);
+  if (!file || !fs.existsSync(file)) return null;
+  const key = familyKeyBuffer();
+  if (!key) {
+    console.error(process.env.FAMILY_DATA_KEY ? 'trial family decrypt failed' : 'trial family key missing');
+    return null;
+  }
+  try {
+    return decryptFamilyBlob(fs.readFileSync(file, 'utf8'), id, key);
+  } catch (err) {
+    console.error('trial family decrypt failed');
+    return null;
+  }
 }
 
 function readJsonFile(file) {
@@ -448,11 +502,10 @@ async function handleFamily(req, res) {
     const family = readJsonFile(example);
     return send(res, 200, { ok: true, example: true, status: family.status || 'peek_ready', family: family });
   }
-  const file = familyPath(session.id);
-  if (!file || !fs.existsSync(file)) {
+  const family = loadInviteFamily(session.id);
+  if (!family) {
     return send(res, 200, { ok: true, status: 'researching', family: null });
   }
-  const family = readJsonFile(file);
   return send(res, 200, { ok: true, status: family.status || 'peek_ready', family: family });
 }
 
@@ -482,8 +535,13 @@ async function handleMedia(req, res) {
   const session = requireSession(req, res);
   if (!session) return;
   const url = requestUrl(req);
-  const file = resolveMedia(url.searchParams.get('f'), session.id);
+  const rel = url.searchParams.get('f');
+  const file = resolveMedia(rel, session.id);
   if (!file || !fs.existsSync(file)) {
+    return send(res, 404, { ok: false, error: 'not_found', message: 'That photo is not on file.' });
+  }
+  const folder = String(rel || '').replace(/^\/+/, '').replace(/^media\//, '').split('/').filter(Boolean)[0];
+  if (folder !== '_example' && !loadInviteFamily(session.id)) {
     return send(res, 404, { ok: false, error: 'not_found', message: 'That photo is not on file.' });
   }
   const ext = path.extname(file).toLowerCase();
@@ -521,6 +579,10 @@ module.exports = {
   ID_RE: ID_RE,
   MAX_UPLOAD_BYTES: MAX_UPLOAD_BYTES,
   projectRoot: projectRoot,
+  encryptFamilyJson: encryptFamilyJson,
+  decryptFamilyBlob: decryptFamilyBlob,
+  familyKeyBuffer: familyKeyBuffer,
+  loadInviteFamily: loadInviteFamily,
   sessionKey: sessionKey,
   signSession: signSession,
   verifySession: verifySession,

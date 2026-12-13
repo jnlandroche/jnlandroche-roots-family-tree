@@ -24,7 +24,11 @@ const TYPES = {
 };
 
 function isBlocked(pathname) {
-  return pathname === '/invites.json' || pathname === '/data/families' || pathname.startsWith('/data/families/');
+  return pathname === '/invites.json'
+    || pathname === '/data/families'
+    || pathname.startsWith('/data/families/')
+    || pathname === '/trial/data/families'
+    || pathname.startsWith('/trial/data/families/');
 }
 
 function serveStatic(req, res) {

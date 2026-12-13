@@ -2,6 +2,7 @@
 /* Private trial client. Visual language matches prototype/landroche-map. */
 (function () {
   const W = window.TrialWallet;
+  const P = window.TrialPresent;
   const $ = function (s) { return document.querySelector(s); };
   const esc = function (s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -85,25 +86,35 @@
   }
 
   function people() {
-    const bag = (S.family && S.family.people) || {};
+    const bag = S.family && S.family.people;
+    if (!bag || typeof bag !== 'object') return [];
     return Object.keys(bag).map(function (id) {
       const p = bag[id];
-      if (p && !p.id) p.id = id;
+      if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+      if (!p.id) p.id = id;
       return p;
     }).filter(Boolean);
   }
   function person(id) {
-    const bag = (S.family && S.family.people) || {};
+    const bag = S.family && S.family.people;
+    if (!bag || typeof bag !== 'object') return null;
     const p = bag[id];
-    if (p && !p.id) p.id = id;
-    return p || null;
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+    if (!p.id) p.id = id;
+    return p;
   }
+  function label(v) { return P.text(v).trim(); }
   function isLiving(p) { return !!(p && (p.is_living === true || p.living === true)); }
+  function teaserOf(p) {
+    return p && p.teaser && typeof p.teaser === 'object' && !Array.isArray(p.teaser) ? p.teaser : null;
+  }
   function teaserRelation(p) {
-    return (p.teaser && p.teaser.relation) || p.relation || 'Relative';
+    const teaser = teaserOf(p);
+    return label(teaser && teaser.relation) || label(p && p.relation) || 'Relative';
   }
   function teaserBlurb(p) {
-    return (p.teaser && p.teaser.blurb) || '';
+    const teaser = teaserOf(p);
+    return label(teaser && teaser.blurb);
   }
   function cardOpen(p) {
     if (!p) return false;
@@ -116,7 +127,7 @@
     return S.ledger.unlocked_photos.indexOf(p.id) !== -1;
   }
   function photoStats(p) {
-    const all = p.photos || [];
+    const all = P.list(p.photos);
     const free = all.filter(function (ph) { return ph && !ph.locked; }).length;
     const lockedObjs = all.filter(function (ph) { return ph && ph.locked; }).length;
     const locked = Math.max(Number(p.photos_locked_count) || 0, lockedObjs);
@@ -124,7 +135,7 @@
   }
   function shownPhotos(p) {
     if (!cardOpen(p)) return [];
-    const all = (p.photos || []).filter(function (ph) { return ph && ph.src; });
+    const all = P.list(p.photos).filter(function (ph) { return ph && ph.src; });
     if (photosPaid(p)) return all;
     const free = all.filter(function (ph) { return !ph.locked; });
     const first = free.filter(function (ph) { return ph.portrait; })[0] || free[0];
@@ -142,13 +153,13 @@
   }
   function waitingPhotos(p) {
     if (!cardOpen(p) || !photosPaid(p)) return false;
-    const locked = (p.photos || []).filter(function (ph) { return ph && ph.locked; });
+    const locked = P.list(p.photos).filter(function (ph) { return ph && ph.locked; });
     const withSrc = locked.filter(function (ph) { return ph.src; }).length;
     const want = Math.max(Number(p.photos_locked_count) || 0, locked.length);
     return want > withSrc;
   }
   function lineOf(id) {
-    return ((S.family && S.family.lines) || []).filter(function (l) { return l.id === id; })[0] || null;
+    return P.list(S.family && S.family.lines).filter(function (l) { return l && l.id === id; })[0] || null;
   }
   function lineColor(id) {
     const line = lineOf(id);
@@ -192,7 +203,7 @@
     return '';
   }
   function initials(p) {
-    const raw = String(p.short || p.name || '?').replace(/\(.*?\)/g, ' ');
+    const raw = (label(p.short) || label(p.name) || '?').replace(/\(.*?\)/g, ' ');
     const bits = raw.split(/\s+/).filter(Boolean);
     return ((bits[0] || '?')[0] + (bits.length > 1 ? bits[bits.length - 1][0] : '')).toUpperCase();
   }
@@ -402,7 +413,8 @@
       if (typeof est === 'number') score += est === 0 ? ' · 0 credits to finish' : ' · about ' + esc(String(est)) + ' credits to finish';
       score += '</p>';
     }
-    const next = fam.next_best_action ? '<p class="nextbest">' + esc(fam.next_best_action) + '</p>' : '';
+    const nextText = P.text(fam.next_best_action).trim();
+    const next = nextText ? '<p class="nextbest">' + esc(nextText) + '</p>' : '';
     const ex = S.example ? '<p class="exbanner">Example preview, not your family. <button type="button" class="textlink" data-act="leave-example">Back to your trial</button></p>' : '';
     return '<p class="freebanner">Trial mode: credits are free</p>' + score + next + ex;
   }
@@ -415,7 +427,7 @@
   function showApp() {
     stopPoll();
     setMode('app');
-    const meta = (S.family && S.family.meta) || {};
+    const meta = P.metaView(S.family);
     $('#brandName').textContent = meta.title || 'Your family';
     $('#brandSub').textContent = S.example ? 'Example preview' : (S.invite.label || 'Private trial');
     const pct = S.family.completion_pct;
@@ -458,17 +470,18 @@
   function renderPeople() {
     const host = $('#v-people');
     if (!host) return;
-    const lines = (S.family.lines || []).slice();
+    const lines = P.list(S.family.lines).slice();
     const seen = {};
     lines.forEach(function (l) { seen[l.id] = 1; });
     people().forEach(function (p) { if (p.line && !seen[p.line]) { seen[p.line] = 1; lines.push({ id: p.line, label: p.line, color: '#c9a45c' }); } });
-    let html = '<div class="wrap"><h1 class="vh">' + esc((S.family.meta && S.family.meta.title) || 'Your people') + '</h1><p class="vsub">' + esc((S.family.meta && S.family.meta.subtitle) || 'Unlocked cards are your free peek. Locked cards show the relationship until you spend trial credits.') + '</p><input class="search" id="psearch" placeholder="Search a name or a relationship" aria-label="Search people">';
+    const meta = P.metaView(S.family);
+    let html = '<div class="wrap"><h1 class="vh">' + esc(meta.title || 'Your people') + '</h1><p class="vsub">' + esc(meta.subtitle || 'Unlocked cards are your free peek. Locked cards show the relationship until you spend trial credits.') + '</p><input class="search" id="psearch" placeholder="Search a name or a relationship" aria-label="Search people">';
     lines.forEach(function (line) {
       const group = people().filter(function (p) { return p.line === line.id; }).sort(function (a, b) { return (a.gen || 0) - (b.gen || 0); });
       if (!group.length) return;
       html += '<div class="lineblock" style="' + tone(line.color || '#c9a45c') + '"><h2><i></i>' + esc(line.label || line.id) + '</h2><div class="pgrid">' + group.map(cardHTML).join('') + '</div>' + researchButton(line.id) + '</div>';
     });
-    const walls = (S.family.walls && S.family.walls.open) || [];
+    const walls = P.wallsOpen(S.family);
     if (walls.length) {
       html += '<div class="wallnote"><h2 class="vh" style="font-size:32px">Still open</h2><div class="wgrid">' + walls.map(function (w) {
         return '<div class="wcard open"><h3>' + esc(w.title || 'Open question') + '</h3><p>' + esc(w.detail || '') + '</p></div>';
@@ -480,7 +493,7 @@
       const q = search.value.toLowerCase();
       host.querySelectorAll('.pcard').forEach(function (card) {
         const p = person(card.dataset.go);
-        const hay = ((p && (cardOpen(p) ? (p.name + ' ' + p.relation) : teaserRelation(p))) || '').toLowerCase();
+        const hay = (p && (cardOpen(p) ? (label(p.name) + ' ' + label(p.relation)) : teaserRelation(p)) || '').toLowerCase();
         card.style.display = !q || hay.indexOf(q) !== -1 ? '' : 'none';
       });
     });
@@ -504,15 +517,18 @@
     const photo = src ? '<div class="ph" style="background-image:url(\'' + esc(src) + '\')"></div>' : '<div class="ph mono">' + esc(initials(p)) + '</div>';
     const badge = isLiving(p) ? '<span class="living-badge"><i></i>Living</span>' : '';
     const bits = [];
-    if (!isLiving(p) && p.years) bits.push(p.years);
+    const years = label(p.years);
+    if (!isLiving(p) && years) bits.push(years);
     const cap = photoCaption(p);
     if (cap) bits.push(cap);
-    return '<article class="pcard" data-go="' + esc(p.id) + '" style="' + style + '">' + photo + badge + '<span class="tag">' + esc(p.relation || '') + '</span><div class="meta"><h3>' + esc(p.short || p.name) + '</h3><p>' + esc(bits.join(' · ')) + '</p></div></article>';
+    return '<article class="pcard" data-go="' + esc(p.id) + '" style="' + style + '">' + photo + badge + '<span class="tag">' + esc(label(p.relation)) + '</span><div class="meta"><h3>' + esc(label(p.short) || label(p.name)) + '</h3><p>' + esc(bits.join(' · ')) + '</p></div></article>';
   }
 
   function factHTML(f, label) {
-    const c = label || f.c || '';
-    return '<div class="fact"><span class="badge b-' + esc(c) + '">' + esc(c === 'STORY' ? 'FAMILY STORY' : c) + '</span><b>' + esc(f.t || '') + '</b>: ' + esc(f.v || '') + ((f.s || f.n) ? '<span class="n">' + esc(f.s || '') + (f.n ? (f.s ? ' · ' : '') + esc(f.n) : '') + '</span>' : '') + '</div>';
+    const view = P.factView(f);
+    if (!view) return '';
+    const c = label || view.c;
+    return '<div class="fact"><span class="badge b-' + esc(c) + '">' + esc(c === 'STORY' ? 'FAMILY STORY' : c) + '</span><b>' + esc(view.t) + '</b>: ' + esc(view.v) + ((view.s || view.n) ? '<span class="n">' + esc(view.s) + (view.n ? (view.s ? ' · ' : '') + esc(view.n) : '') + '</span>' : '') + '</div>';
   }
   function openProfile(id, silent) {
     const p = person(id);
@@ -549,36 +565,43 @@
     } else {
       html += '<div class="hero nophoto"><div class="bigmono">' + esc(initials(p)) + '</div><div class="grad"></div></div>';
     }
+    const years = label(p.years);
     html += '<div class="ptitle">' + (isLiving(p) ? '<span class="living-badge"><i></i>Living</span> ' : '') +
-      '<span class="ptag">' + esc(p.relation || '') + '</span><h1>' + esc(p.name) + '</h1>' +
-      (p.years ? '<div class="yrs">' + esc(p.years) + '</div>' : '') + '</div><div class="psec">';
+      '<span class="ptag">' + esc(label(p.relation)) + '</span><h1>' + esc(label(p.name)) + '</h1>' +
+      (years ? '<div class="yrs">' + esc(years) + '</div>' : '') + '</div><div class="psec">';
     const rel = []
-      .concat(p.parents || [], p.siblings || [], p.children || [])
-      .filter(function (id, i, arr) { return person(id) && arr.indexOf(id) === i; });
+      .concat(P.list(p.parents), P.list(p.siblings), P.list(p.children))
+      .filter(function (id, i, arr) { return typeof id === 'string' && person(id) && arr.indexOf(id) === i; });
     if (rel.length) {
       html += '<div class="minitree"><div class="mtlab">Family on this peek</div><div class="mtrow">' + rel.map(function (id) {
         const other = person(id);
-        const label = cardOpen(other) ? (other.short || other.name) : teaserRelation(other);
-        return '<button type="button" class="mt" data-go="' + esc(id) + '"><span>' + esc(label) + '</span></button>';
+        const labelText = cardOpen(other) ? (label(other.short) || label(other.name)) : teaserRelation(other);
+        return '<button type="button" class="mt" data-go="' + esc(id) + '"><span>' + esc(labelText) + '</span></button>';
       }).join('') + '</div></div>';
     }
-    const props = p.props || [];
+    const props = P.list(p.props);
     if (props.length) {
       html += '<div class="tiles">' + props.map(function (pair) {
-        return '<div class="tile"><span>' + esc(pair[0]) + '</span><b>' + esc(pair[1]) + '</b></div>';
+        const label = Array.isArray(pair) ? pair[0] : (pair && pair.t);
+        const value = Array.isArray(pair) ? pair[1] : (pair && (pair.v != null ? pair.v : pair.value));
+        if (label == null && value == null) return '';
+        return '<div class="tile"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>';
       }).join('') + '</div>';
     }
-    if (p.bio) html += '<div class="ph">Life story</div><div class="story"><p>' + esc(p.bio).replace(/\n+/g, '</p><p>') + '</p></div>';
-    if (p.military) html += '<div class="ph">Military service</div><div class="story"><p>' + esc(p.military) + '</p></div>';
-    if ((p.fun || []).length) {
-      html += '<div class="ph">Did you know?</div><div class="dyk">' + p.fun.map(function (f, i) {
+    if (typeof p.bio === 'string' && p.bio.trim()) html += '<div class="ph">Life story</div><div class="story"><p>' + esc(p.bio).replace(/\n+/g, '</p><p>') + '</p></div>';
+    if (typeof p.military === 'string' && p.military.trim()) html += '<div class="ph">Military service</div><div class="story"><p>' + esc(p.military) + '</p></div>';
+    const fun = P.list(p.fun).map(P.factView).filter(Boolean);
+    if (fun.length) {
+      html += '<div class="ph">Did you know?</div><div class="dyk">' + fun.map(function (f, i) {
         return '<div class="dykc"><i>' + (i + 1) + '</i><p>' + esc(f.v) + '</p>' + (f.c ? '<span class="badge b-' + esc(f.c) + '">' + esc(f.c) + '</span>' : '') + '</div>';
       }).join('') + '</div>';
     }
-    const facts = (p.facts || []).filter(function (f) { return f && f.c !== 'LEAD'; });
-    const leads = (p.leads || []).concat((p.facts || []).filter(function (f) { return f && f.c === 'LEAD'; }));
+    const factRows = P.list(p.facts).map(P.factView).filter(Boolean);
+    const facts = factRows.filter(function (f) { return f.c !== 'LEAD'; });
+    const leads = P.list(p.leads).map(P.factView).filter(Boolean).concat(factRows.filter(function (f) { return f.c === 'LEAD'; }));
     if (facts.length) html += '<div class="ph">Facts &amp; confidence</div>' + facts.map(function (f) { return factHTML(f); }).join('');
-    if ((p.stories || []).length) html += '<div class="ph">Family stories</div><div class="note">Told in the family. Not proven by a record yet.</div>' + p.stories.map(function (f) { return factHTML(f, 'STORY'); }).join('');
+    const stories = P.list(p.stories);
+    if (stories.length) html += '<div class="ph">Family stories</div><div class="note">Told in the family. Not proven by a record yet.</div>' + stories.map(function (f) { return factHTML(f, 'STORY'); }).join('');
     if (leads.length) html += '<div class="ph">Leads, not yet proven</div>' + leads.map(function (f) { return factHTML(f, 'LEAD'); }).join('');
     if (photos.length) {
       html += '<div class="ph">Photos</div><p class="lede">' + esc(photoCaption(p)) + '</p><div class="gal">' + photos.map(function (ph, i) {
@@ -591,7 +614,7 @@
     }
     if (waitingPhotos(p)) html += '<p class="asked">Requested, your researcher will add it</p>';
     const ids = [];
-    facts.concat(leads, p.stories || [], photos).forEach(function (item) {
+    facts.concat(leads, P.list(p.stories), photos).forEach(function (item) {
       sourceIds(item && item.s).forEach(function (id) { if (ids.indexOf(id) === -1) ids.push(id); });
     });
     if (ids.length) {
@@ -605,7 +628,7 @@
   function renderAsk() {
     const host = $('#v-ask');
     if (!host) return;
-    const qa = (S.family && S.family.qa) || [];
+    const qa = P.list(S.family && S.family.qa).filter(function (item) { return item && typeof item === 'object'; });
     const mine = S.example ? (S.localQuestions || []) : (readStore(k('questions')) || []);
     let html = '<div class="wrap qa"><h1 class="vh">Ask your researcher</h1><p class="vsub">Questions land with the person building your tree. Answers show up here when the family file is updated.</p><form id="askform"><label class="fld"><span>Your question</span><textarea name="text" rows="4" maxlength="4000" required></textarea></label><button class="ibtn" type="submit">Send question</button></form>';
     if (qa.length) {
@@ -695,7 +718,7 @@
       if (p.place) stops.push(p.place);
       ((S.family.places && Object.keys(S.family.places)) || []).forEach(function (pid) {
         const pl = S.family.places[pid];
-        if (pl.people && pl.people.indexOf(p.id) !== -1) stops.push(pid);
+        if (pl && P.list(pl.people).indexOf(p.id) !== -1) stops.push(pid);
       });
     });
     if (!S.cam) S.cam = fitBox(homeStops(stops));
@@ -778,13 +801,15 @@
     svgEl('path', { class: 'land', d: S.geo.land }, svg);
     if (S.geo.lakes) svgEl('path', { class: 'lake', d: S.geo.lakes }, svg);
     if (S.geo.borders) svgEl('path', { class: 'border', d: S.geo.borders, 'stroke-width': (cam.w / 280).toFixed(2) }, svg);
-    const journeys = S.family.journeys || [];
+    const journeys = P.list(S.family.journeys);
     journeys.forEach(function (j) {
+      if (!j || typeof j !== 'object') return;
       const on = journeyOn(j);
       const color = lineColor(j.line);
-      for (let i = 0; i < j.stops.length - 1; i++) {
-        const a = placePoint(j.stops[i]);
-        const b = placePoint(j.stops[i + 1]);
+      const stops = P.list(j.stops);
+      for (let i = 0; i < stops.length - 1; i++) {
+        const a = placePoint(stops[i]);
+        const b = placePoint(stops[i + 1]);
         if (!a || !b) continue;
         const dx = b.x - a.x, dy = b.y - a.y;
         const mx = (a.x + b.x) / 2 - dy * 0.18, my = (a.y + b.y) / 2 + dx * 0.18;
@@ -800,7 +825,7 @@
     visiblePeople().forEach(function (p) {
       Object.keys(S.family.places || {}).forEach(function (pid) {
         const pl = S.family.places[pid];
-        if (pl.people && pl.people.indexOf(p.id) !== -1) seenPlaces[pid] = pl;
+        if (pl && P.list(pl.people).indexOf(p.id) !== -1) seenPlaces[pid] = pl;
       });
     });
     const placedLabels = [];
@@ -823,7 +848,7 @@
     const byPlace = {};
     visiblePeople().forEach(function (p) {
       const pid = p.place || ((S.family.places && Object.keys(S.family.places).filter(function (id) {
-        return (S.family.places[id].people || []).indexOf(p.id) !== -1;
+        return S.family.places[id] && P.list(S.family.places[id].people).indexOf(p.id) !== -1;
       })[0]));
       if (!pid || !placePoint(pid)) return;
       if (!byPlace[pid]) byPlace[pid] = [];
@@ -849,7 +874,7 @@
           svgEl('circle', { cx: x, cy: y, r: r * 0.86, fill: lineColor(p.line), stroke: '#fbf6ea', 'stroke-width': (r / 4).toFixed(2) }, g);
         }
         const title = document.createElementNS(NS, 'title');
-        title.textContent = (p.short || p.name) + (isLiving(p) ? ' · Living' : '');
+        title.textContent = (label(p.short) || label(p.name)) + (isLiving(p) ? ' · Living' : '');
         g.appendChild(title);
       });
     });
@@ -859,23 +884,24 @@
     });
   }
   function journeyOn(j) {
-    const who = j.who || [];
+    const who = P.list(j && j.who);
     if (!who.length) return false;
     return who.every(function (id) { const p = person(id); return p && cardOpen(p); });
   }
   function paintJourneys() {
     const host = $('#jlist');
     if (!host) return;
-    const cards = (S.family.journeys || []).map(function (j) {
+    const cards = P.list(S.family.journeys).map(function (j) {
+      if (!j || typeof j !== 'object') return '';
       const on = journeyOn(j);
-      const names = (j.who || []).map(person).filter(function (p) { return p && cardOpen(p); });
-      const route = (j.stops || []).map(function (id) {
+      const names = P.list(j.who).map(person).filter(function (p) { return p && cardOpen(p); });
+      const route = P.list(j.stops).map(function (id) {
         const pl = S.family.places && S.family.places[id];
         return pl ? pl.name : id;
       }).join(' → ');
       return '<div class="jcard' + (on ? '' : '') + '" data-j="' + esc(j.id) + '" style="' + tone(lineColor(j.line)) + '"><h3>' + esc(j.title || 'Route') + '</h3><div class="route">' + esc(route) + (on ? '' : ' · greyed') + '</div><p>' + esc(j.text || '') + '</p><div class="who">' +
         (names.length ? names.map(function (p) {
-          return '<i title="' + esc(p.name) + '">' + esc(initials(p)) + '</i>';
+          return '<i title="' + esc(label(p.name)) + '">' + esc(initials(p)) + '</i>';
         }).join('') : '<i>Locked</i>') + '</div></div>';
     }).join('');
     host.innerHTML = '<div class="jhead"><h2>Where they went</h2><p>Routes come from the family file. Locked people stay off the map. A grey route is still waiting.</p><div class="maplegend"><span><i class="circ"></i>Circle: a person who has died</span><span><i class="dia"></i>Diamond: living</span></div><div class="jquick"><button type="button" data-z="fit">Fit the family</button></div></div>' + cards;
@@ -926,9 +952,9 @@
       const fit = e.target.closest('[data-z="fit"]');
       if (fit) { S.cam = null; drawMap(); return; }
       if (!card) return;
-      const j = (S.family.journeys || []).filter(function (item) { return item.id === card.dataset.j; })[0];
+      const j = P.list(S.family.journeys).filter(function (item) { return item && item.id === card.dataset.j; })[0];
       if (!j) return;
-      S.cam = fitBox(j.stops || []);
+      S.cam = fitBox(P.list(j.stops));
       paintMap(svg);
       document.querySelectorAll('.jcard').forEach(function (el) { el.classList.toggle('on', el === card); });
     });
@@ -958,12 +984,12 @@
   function showPlace(id) {
     const pl = S.family.places && S.family.places[id];
     if (!pl) return;
-    const who = (pl.people || []).map(person).filter(function (p) { return p && cardOpen(p); });
-    const events = (S.family.events || []).filter(function (ev) {
+    const who = P.list(pl.people).map(person).filter(function (p) { return p && cardOpen(p); });
+    const events = P.list(S.family.events).filter(function (ev) {
       return ev.place === id && person(ev.person) && cardOpen(person(ev.person));
     });
     $('#placecard').innerHTML = '<button class="x" type="button" aria-label="Close">×</button><h3>' + esc(pl.name) + '</h3><p style="color:var(--mut);font-size:12.5px;margin:0 0 10px">' + (pl.kind === 'region' ? 'Region in the example or the file' : 'Place') + '</p><div class="mtrow">' +
-      who.map(function (p) { return '<button type="button" class="mt" data-go="' + esc(p.id) + '"><span>' + esc(p.short || p.name) + (isLiving(p) ? ' · Living' : '') + '</span></button>'; }).join('') +
+      who.map(function (p) { return '<button type="button" class="mt" data-go="' + esc(p.id) + '"><span>' + esc(label(p.short) || label(p.name)) + (isLiving(p) ? ' · Living' : '') + '</span></button>'; }).join('') +
       '</div>' + (events.length ? '<div style="margin-top:12px;font-size:13.5px">' + events.slice(0, 6).map(function (ev) {
         return '<div style="margin:4px 0"><b style="color:var(--gold)">' + esc(String(ev.year || '')) + '</b> ' + esc(ev.text || '') + ' <span class="badge b-' + esc(ev.c || '') + '">' + esc(ev.c || '') + '</span></div>';
       }).join('') + '</div>' : '');
@@ -986,7 +1012,7 @@
     S.ledger = result.ledger;
     saveLedger();
     const revealCard = action === 'unlock_card' && p && W.hasFullCard(p);
-    const revealPhotos = action === 'unlock_photos' && p && (p.photos || []).some(function (ph) { return ph && ph.locked && ph.src; });
+    const revealPhotos = action === 'unlock_photos' && p && P.list(p.photos).some(function (ph) { return ph && ph.locked && ph.src; });
     if (!revealCard && !revealPhotos) toast('Requested, your researcher will add it');
     const view = S.view;
     const profile = S.profileId;
