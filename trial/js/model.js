@@ -64,7 +64,7 @@
         if (!ph || typeof ph !== 'object') return null;
         const src = mediaSrc(ph.src);
         if (!src) return null;
-        return { src: src, caption: text(ph.caption), s: text(ph.s), portrait: ph.portrait === true, doc: ph.doc === true };
+        return { src: src, caption: text(ph.caption), s: text(ph.s), portrait: ph.portrait === true || ph.is_portrait === true, doc: ph.doc === true || ph.is_document === true, headstone: ph.headstone === true || ph.kind === 'headstone' };
       }).filter(Boolean);
       P[id] = {
         id: text(n.id) || id,

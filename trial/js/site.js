@@ -15,11 +15,13 @@ const _CV={};
 function cvOf(line){if(_CV[line])return _CV[line];const c=color(line);let cd=c,cl=c,tx='#fbf6ea';if(line==='core'){tx='#10161f'}else{for(let t=0;t<=1&&_cr(cd,'#fbf6ea')<4.7;t+=.03)cd=_mix(c,'#0c111b',t)}for(let t=0;t<=1&&_cr(cl,'#222d40')<4.8;t+=.03)cl=_mix(c,'#fbf6ea',t);return _CV[line]={c,cd,cl,tx}}
 const colorD=l=>cvOf(l).cd,txOf=l=>cvOf(l).tx;
 const cv=l=>{const o=cvOf(l);return '--c:'+o.c+';--cd:'+o.cd+';--cl:'+o.cl+';--tx:'+o.tx};
-const portrait=n=>(n.photos||[]).find(p=>p.portrait);
-const best=n=>portrait(n)||(n.photos||[])[0];
+const photoList=n=>(n.photos||[]).filter(p=>p&&p.src);
+const thumb=n=>{const photos=photoList(n);return photos.find(p=>p.portrait)||photos[0]||null};
+const portrait=thumb;
+const best=thumb;
 function initials(n){const w=(n.short||n.name).replace(/\(.*?\)|"[^"]*"/g,' ').replace(/[^A-Za-zÀ-ÿ ]/g,'').split(' ').filter(Boolean);return ((w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:'')).toUpperCase()}
-const avStyle=(n,c)=>{const p=portrait(n);return (c?'--c:'+c:cv(n.line))+(p?';background-image:url('+p.src+')':'')};
-const avHTML=(n,tag='i')=>{const p=portrait(n);return '<'+tag+' style="'+avStyle(n)+'">'+(p?'':esc(initials(n)))+'</'+tag+'>'};
+const avStyle=(n,c)=>{const p=thumb(n);return (c?'--c:'+c:cv(n.line))+(p?';background-image:url('+esc(p.src)+')':'')};
+const avHTML=(n,tag='i')=>{const p=thumb(n);return '<'+tag+' style="'+avStyle(n)+'">'+(p?'':esc(initials(n)))+'</'+tag+'>'};
 const sids=s=>(String(s||'').match(/S\d+/g)||[]);
 const LINEC={core:'#c9a45c',Landroche:'#6f86a6',Young:'#6f8f6a',Tanguay:'#8a6d8c',Bottomley:'#a35d55',Sadler:'#9a6b5e',Newell:'#5f8c8a',Schoen:'#b39150'};
 async function boot(){M=window.ROOTS_MODEL;if(!M||!M.people)return;
@@ -160,9 +162,9 @@ $('#pclose').onclick=()=>{$('#profile').classList.remove('open');location.hash='
 function mt(id,me){const p=M.P[id];if(!p)return'';return'<button class="mt'+(me?' me':'')+'" data-go="'+id+'" style="'+cv(p.line)+'">'+avHTML(p)+'<span>'+esc(p.short.split(' (')[0])+(p.years&&!p.living?' <small>'+esc(p.years)+'</small>':'')+'</span></button>'}
 function factRow(f,label){return'<div class="fact"><span class="badge b-'+(label||f.c)+'">'+(label==='STORY'?'FAMILY STORY':(label||f.c))+'</span><b>'+esc(f.t)+'</b>: '+esc(f.v)+((f.s||f.n)?'<span class="n">'+esc(f.s)+(f.n?(f.s?' · ':'')+esc(f.n):'')+'</span>':'')+'</div>'}
 function srcList(ids){ids=[...new Set(ids)].filter(i=>M.sources[i]);if(!ids.length)return'';return'<div class="ph">Sources</div><ol class="srcs">'+ids.map(i=>{const s=M.sources[i];return'<li><b>'+i+'</b> '+(s.url?'<a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.title)+'</a>':esc(s.title))+'</li>'}).join('')+'</ol>'}
-function profileHTML(n){const c=color(n.line);CUR=n.living?[]:(n.photos||[]);const b=CUR[0];const line=M.lineById[n.line];
+function profileHTML(n){const c=color(n.line);CUR=n.living?[]:photoList(n);const b=n.living?null:thumb(n);const bi=b?Math.max(0,CUR.indexOf(b)):0;const line=M.lineById[n.line];
  let h='<div style="--c:'+c+'">';
- if(b){const cover=b.portrait;h+='<div class="hero" data-pi="0"><div class="bk" style="background-image:url('+esc(b.src)+')"></div><img loading="lazy" decoding="async" class="'+(cover?'cover':'')+'" src="'+esc(b.src)+'" alt="'+esc(b.caption)+'"><div class="grad"></div>'+(CUR.length>1?'<span class="count">▣ '+CUR.length+' photos</span>':'')+'</div>'}
+ if(b){const cover=b.portrait;h+='<div class="hero" data-pi="'+bi+'"><div class="bk" style="background-image:url('+esc(b.src)+')"></div><img loading="lazy" decoding="async" class="'+(cover?'cover':'')+'" src="'+esc(b.src)+'" alt="'+esc(b.caption)+'"><div class="grad"></div>'+(CUR.length>1?'<span class="count">▣ '+CUR.length+' photos</span>':'')+'</div>'}
  else h+='<div class="hero nophoto"><div class="bigmono">'+esc(initials(n))+'</div><div class="grad"></div></div>';
  h+='<div class="ptitle"><span class="ptag">'+esc(n.kind==='sibling'?'Brother or sister':line?line.label:'')+'</span><h1>'+esc(n.name)+'</h1><div class="rel">'+esc(n.relation)+'</div>'+(n.years&&!n.living?'<div class="yrs">'+esc(n.years)+'</div>':'')+'</div>';
  // mini tree
@@ -243,8 +245,8 @@ function placeCard(id){const p=M.places[id];PSEL=id;MAPC.req();const ev=p.events
  $('#placecard').innerHTML='<button class="x" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h3>'+esc(p.name)+'</h3><p style="color:var(--mut);font-size:12.5px;margin:0 0 10px">'+(p.kind==='region'?'Records name only the region or country.':'Town')+'</p><div class="mtrow" style="justify-content:flex-start">'+p.people.map(i=>mt(i)).join('')+'</div>'+(ev.length?'<div style="margin-top:12px;font-size:13px;color:var(--ink2)">'+ev.slice(0,6).map(e=>'<div style="margin:4px 0"><b style="color:var(--gold)">'+e.year+'</b> '+esc(M.P[e.person].short.split(' (')[0])+' · '+e.type+'</div>').join('')+'</div>':'');$('#placecard').classList.add('on')}
 /* ---------- people & walls ---------- */
 function peopleView(){const v=$('#v-people');if(v.dataset.built)return;v.dataset.built=1;
- const card=n=>{const p=best(n);const ph=portrait(n)||(p&&!p.doc?p:null);return'<div class="pcard" data-go="'+n.id+'" style="'+cv(n.line)+'">'+(ph?'<div class="ph" style="background-image:url('+esc(ph.src)+')"></div>':'<div class="ph mono">'+esc(initials(n))+'</div>')+'<span class="tag">'+esc(n.relation.replace('paternal ','').replace('maternal ',''))+'</span><div class="meta"><h3>'+esc(n.short.split(' (')[0])+'</h3><p>'+esc(n.living?'':n.years||'')+((n.photos||[]).length&&!n.living?' · '+n.photos.length+' photo'+(n.photos.length>1?'s':''):'')+((n.siblings||[]).length?' · '+n.siblings.length+' siblings':'')+'</p></div></div>'};
- const sm=n=>'<div class="pcard sm" data-go="'+n.id+'" style="'+cv(n.line)+'">'+(portrait(n)?'<div class="ph" style="background-image:url('+esc(portrait(n).src)+')"></div>':'<div class="ph mono">'+esc(initials(n))+'</div>')+'<div class="meta"><h3>'+esc(n.short)+'</h3><p>'+esc(n.living?n.relation:(n.years||n.relation))+'</p></div></div>';
+ const card=n=>{const ph=thumb(n);return'<div class="pcard" data-go="'+n.id+'" style="'+cv(n.line)+'">'+(ph?'<div class="ph" style="background-image:url('+esc(ph.src)+')"></div>':'<div class="ph mono">'+esc(initials(n))+'</div>')+'<span class="tag">'+esc(n.relation.replace('paternal ','').replace('maternal ',''))+'</span><div class="meta"><h3>'+esc(n.short.split(' (')[0])+'</h3><p>'+esc(n.living?'':n.years||'')+((n.photos||[]).length&&!n.living?' · '+n.photos.length+' photo'+(n.photos.length>1?'s':''):'')+((n.siblings||[]).length?' · '+n.siblings.length+' siblings':'')+'</p></div></div>'};
+ const sm=n=>{const ph=thumb(n);return'<div class="pcard sm" data-go="'+n.id+'" style="'+cv(n.line)+'">'+(ph?'<div class="ph" style="background-image:url('+esc(ph.src)+')"></div>':'<div class="ph mono">'+esc(initials(n))+'</div>')+'<div class="meta"><h3>'+esc(n.short)+'</h3><p>'+esc(n.living?n.relation:(n.years||n.relation))+'</p></div></div>'};
  let h='<div class="wrap"><h1 class="vh">Everyone on the map</h1><p class="vsub">Direct ancestors in big cards, their brothers and sisters underneath. Living family shows names only.</p><input class="search" id="psearch" placeholder="Search a name…">';
  M.lines.forEach(l=>{const ns=Object.values(M.P).filter(n=>n.line===l.id&&n.kind!=='sibling').sort((a,b)=>a.gen-b.gen);const sb=Object.values(M.P).filter(n=>n.line===l.id&&n.kind==='sibling');if(!ns.length)return;
   h+='<div class="lineblock" style="--c:'+l.color+'"><h2><i></i>'+esc(l.label)+'</h2><div class="pgrid">'+ns.map(card).join('')+'</div>'+(sb.length?'<div class="mtlab" style="text-align:left;margin:16px 0 8px">Brothers &amp; sisters ('+sb.length+')</div><div class="pgrid">'+sb.map(sm).join('')+'</div>':'')+'</div>'});
