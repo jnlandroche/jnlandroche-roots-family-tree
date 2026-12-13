@@ -404,5 +404,13 @@
     };
   }
 
+  function pickThumb(photos) {
+    const usable = list(photos).filter(function (p) {
+      return p && p.src && !/not proven/i.test(text(p.caption));
+    });
+    return usable.find(function (p) { return p.portrait; }) || usable[0] || null;
+  }
+
   root.adaptFamily = adaptFamily;
+  root.pickThumb = pickThumb;
 })(typeof window !== 'undefined' ? window : globalThis);

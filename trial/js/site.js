@@ -16,7 +16,7 @@ function cvOf(line){if(_CV[line])return _CV[line];const c=color(line);let cd=c,c
 const colorD=l=>cvOf(l).cd,txOf=l=>cvOf(l).tx;
 const cv=l=>{const o=cvOf(l);return '--c:'+o.c+';--cd:'+o.cd+';--cl:'+o.cl+';--tx:'+o.tx};
 const photoList=n=>(n.photos||[]).filter(p=>p&&p.src);
-const thumb=n=>{const photos=photoList(n);return photos.find(p=>p.portrait)||photos[0]||null};
+const thumb=n=>pickThumb(photoList(n));
 const portrait=thumb;
 const best=thumb;
 function initials(n){const w=(n.short||n.name).replace(/\(.*?\)|"[^"]*"/g,' ').replace(/[^A-Za-zÀ-ÿ ]/g,'').split(' ').filter(Boolean);return ((w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:'')).toUpperCase()}

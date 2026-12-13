@@ -223,6 +223,13 @@ function checkModel() {
   assert(stone.contributor === 'Sample Contributor' && stone.source === 'Sample archive' && stone.license === 'Family collection', 'a photo keeps its contributor, source, and license');
   const siteJs = fs.readFileSync(path.join(root, 'js', 'site.js'), 'utf8');
   assert(siteJs.indexOf('caption.length>64') === -1 && siteJs.indexOf('gcred') !== -1, 'gallery captions keep the credit line');
+  const proven = { src: 'media/testfam/face.jpg', caption: 'A sample portrait.', portrait: true };
+  const unproven = { src: 'media/testfam/guess.jpg', caption: 'This image is not proven to be the person.', portrait: true };
+  const street = { src: 'media/testfam/street.jpg', caption: 'A sample street.', portrait: false };
+  assert(context.window.pickThumb([unproven, street]).src === street.src, 'an unproven photo is not the thumbnail');
+  assert(context.window.pickThumb([proven, street]).src === proven.src, 'a proven portrait is the thumbnail');
+  assert(context.window.pickThumb([unproven]) === null, 'only an unproven photo leaves initials');
+  assert(model.people.b.photos.length === 1, 'an unproven caption does not drop the photo from the gallery');
 }
 
 async function main() {
