@@ -769,11 +769,6 @@ async function route(req, res) {
   return notFound(req, res);
 }
 
-if (process.env.TRIAL_TEST !== '1') {
-  const probed = loadInviteFamily('fam01');
-  console.error(probed && probed.people ? 'trial fam01 decrypt ok' : 'trial fam01 decrypt failed');
-}
-
 module.exports = {
   COOKIE: COOKIE,
   ID_RE: ID_RE,
