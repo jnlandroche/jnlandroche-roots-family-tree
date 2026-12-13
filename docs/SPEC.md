@@ -50,7 +50,7 @@ Three phases. Gates are proposed, not locked. Code for the app goes to a cloud a
 | --- | --- | --- | --- | --- |
 | 0. Hand-run trial, about 5 families | Learn what wows, what it costs, and whether the cheap entry and credit packs sell | Intake by a simple form. Roots builds a free peek per family: abbreviated cards, 1 of X photos, a few locked cards, partial map. Then show the entry tier and one or two credit unlocks. Jeff reviews each one before it goes out. Ask about the entry price, pack prices, and the book at the end, and ask who in the family they would recommend. | At least 3 of 5 say they would buy the entry tier, and measured research cost per peek and per credit is known | Jeff picks families; Roots researches; Product Lead tracks |
 | 1. MVP app | A stranger can go from intake to a cheap entry purchase, then buy credits to finish the tree, without Jeff | Sales page, intake form, free peek with locked and teaser cards, entry purchase, credit wallet and spend, completion percent with estimated credits to completion, referral invite and sign-up, user uploads, privacy defaults | Every acceptance check in the MVP section passes; 1 end-to-end run on a test family from peek to a credit spend to a referral sign-up | Cloud agent builds; Product Lead writes specs and checks |
-| 2. Book and sharing loop | The finished tree turns into the final sale, and each customer brings the next one | Print-ready heirloom book and proof preview, print-on-demand order, referral rewards paid out, sibling-to-spouse linked trees | A trial family orders a proof book; one invite turns into a second tree | Cloud agent builds; print vendor pricing checked by Product Lead |
+| 2. Book and sharing loop | The heirloom book is the final sale, offered at 80% or when the family says the tree is done, and each customer brings the next one | Print-ready heirloom book and proof preview, printed from the tree as it stands, print-on-demand order, referral rewards paid out, sibling-to-spouse linked trees | A trial family orders a proof book from a tree at or above 80%, or from a tree the family has marked done below 80%; one invite turns into a second tree | Cloud agent builds; print vendor pricing checked by Product Lead |
 | Privacy: living relatives, coded not hidden (cross-cutting, starts in Phase 1) | Living siblings and others stay visible on the tree and map, marked as living, without exposing them to the public. Scope: new customer accounts and the sales page | Living badge on cards, distinct map pin and legend. Invited, signed-in family see full details. Public, logged-out, and sales-page viewers see an anonymized placeholder. | Both viewer checks and the logged-out API test pass for a new customer account and the sales page | Product Lead specs; cloud agent builds |
 
 Phase 0 comes first on purpose. It costs almost nothing and produces the only real numbers (cost per tree, conversion). Everything marked unknown stays unknown until then.
@@ -80,7 +80,7 @@ Per family:
 2. **Free peek.** 1 to 2 rings as person cards: abbreviated bios, 1 of X photos, locked cards, partial travel map. The hook.
 3. **Cheap entry tier.** Small one-time price unlocks full cards for the first rings and adds starter credits. **$19 (proposed).**
 4. **Credit packs.** Unlock more cards, photos, and research rounds. Estimated credits to completion sits beside the score. Invite family for bonus credits.
-5. **Complete tree, then the book.** Score reaches 100%. The printed heirloom book is the final sale.
+5. **The book, from the tree as it stands.** The printed heirloom book is offered when the score reaches 80%, or when the family says the tree is done. It is printed from wherever the tree stands. 100% still means the research score is finished. The book does not wait for 100%.
 
 ## Pricing: the credit ladder (proposed)
 
@@ -94,7 +94,7 @@ Recommendation, all **proposed**: free peek, then a **$19 (proposed)** entry tie
 | 2. Entry tier | **$19 (proposed)**, once | Full bios, all photos and sources for the people in the free peek, the full travel map for those rings, and **10 starter credits (proposed)**. |
 | 3. Credit packs | **10 credits $9 (proposed)**; **30 credits $24 (proposed)**; **75 credits $49 (proposed)** | Spend credits to unlock more. Bigger packs cost less per credit: **$0.90, $0.80, and $0.65 (proposed)**. |
 | 4. Referral rewards | **$0 (proposed)** to the customer | Invitee signs up: both get **5 bonus credits (proposed)**. Inviter gets **10 more credits (proposed)** when the invitee buys the entry tier or a pack. Family members can pool credits in one shared wallet for the tree. |
-| 5. Heirloom book (final sale) | **$129 (proposed)** first copy; **$89 (proposed)** extra copies | Offered when the tree reaches 100% or the family says it is done. Printed on demand, hardcover. |
+| 5. Heirloom book (final sale) | **$129 (proposed)** first copy; **$89 (proposed)** extra copies | Offered when the tree reaches 80%, or when the family says it is done. Printed on demand, hardcover, from the tree as it stands at order time. |
 
 ### Credit unit (proposed)
 
@@ -174,7 +174,7 @@ overall = 0.40 × coverage + 0.35 × confidence + 0.25 × richness
 
 Show the score with the next best action, such as "Add 2 grandparent photos to reach 74%."
 
-The plan names two book gates, and they are not the same. The completion section says the book unlocks at **80% (proposed)** or when the user says they are done. The credit ladder and the Phase 2 checks say the book is offered when the tree reaches **100% (proposed)** or the family says it is done. Do not pick one in code. It is an open decision below.
+Jeff decided the book gate on 13 December 2026. The heirloom book is offered when a tree reaches 80% complete, or when the family says it is done. It is printed from wherever the tree stands, including a tree under 100%. 100% remains the finished research score, and estimated credits read 0 there. The book does not require it.
 
 ## What the family adds
 
@@ -204,7 +204,9 @@ Roles: owner, contributor, viewer. Only the owner can edit facts.
 
 ## End product: the heirloom book
 
-Phase 2. Family tree spread, one card per person, photos with captions, sources, a story chapter per line. Hardcover, printed on demand. Extra copies for siblings, parents, and grandchildren (**$89 proposed** each, after the **$129 proposed** first copy).
+Phase 2. Offered when the tree reaches 80%, or when the family says it is done. The proof and the printed copy use the tree as it stands at order time. They do not wait for 100%.
+
+Family tree spread, one card per person, photos with captions, sources, a story chapter per line. Hardcover, printed on demand. Extra copies for siblings, parents, and grandchildren (**$89 proposed** each, after the **$129 proposed** first copy).
 
 Add-ons, later than the book itself: a wall poster of the tree, a digital card set to text to relatives, a children's storybook edition.
 
@@ -223,7 +225,7 @@ Sections, in order:
 3. **Where they traveled.** The map with routes drawn between places, and one route story card per migration.
 4. **Try it free.** Call to action: start the free peek. Intake is short: parents and grandparents.
 5. **How it grows.** Free peek, **$19 (proposed)** entry tier, credit packs with estimated credits to completion, invite family for bonus credits, the printed book at the end. All prices **proposed**.
-6. **The book.** The printed heirloom book is the finish line, not the first ask.
+6. **The book.** The printed heirloom book is the finish line, not the first ask. It is offered at 80%, or when the family says the tree is done, and it is printed from the tree as it stands.
 
 Acceptance checks:
 
@@ -252,7 +254,7 @@ Targets and prices are **proposed**. A check passes only if it can be shown.
 
 ### Phase 2 checks (not MVP)
 
-When the tree reaches the book gate Jeff locks (the plan says both **80% (proposed)** and **100% (proposed)**; see Completion score), or the family says done, a Book option appears. The buyer sees a proof preview built from the tree. The order is placed with the print vendor in test mode. The price shown is **$129 (proposed)** for the first copy and **$89 (proposed)** for extra copies. The book contains no living person's details unless the ordering family member is signed in and chooses to include them.
+A Book option appears when the tree reaches 80%, or when the family says it is done. Below 80%, and before the family says done, the option stays hidden. The buyer sees a proof preview built from the tree as it stands, including when completion is under 100%. The order is placed with the print vendor in test mode from that same snapshot. The price shown is **$129 (proposed)** for the first copy and **$89 (proposed)** for extra copies. The book contains no living person's details unless the ordering family member is signed in and chooses to include them.
 
 Also in Phase 2: sibling-to-spouse linked trees. A spouse starts their own side. Shared ancestors merge only after both owners approve.
 
@@ -403,4 +405,3 @@ Ancestry and MyHeritage price roundups that were fetched but not used for figure
 4. OK the coded living-relatives design for new customer accounts and the sales page.
 5. Which registered business entity applies to FamilySearch and signs data licences? FamilySearch needs one.
 6. Who builds the product app, and does Roots stay the researcher behind it? This spec assumes a cloud agent builds and Roots stays the researcher, with Product Lead as the always-on customer agent (`docs/AGENT-INTEGRATION.md`).
-7. Which book gate is real: **80% (proposed)**, from the completion section, or **100% (proposed)**, from the credit ladder and the Phase 2 checks? Both appear in the plan. The family can also say they are done.

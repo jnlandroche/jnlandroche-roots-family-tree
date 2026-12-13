@@ -237,7 +237,7 @@ Phase 2. Create the table in the first migration so the model is complete. Do no
 | `copy_count` | int, default 1 |
 | `created_at`, `updated_at` | timestamptz |
 
-Available when completion is at the book gate in the spec, or the family marks the tree done.
+Available when `completion_percent` is at least 80, or the family marks the tree done. The proof and the print order use the tree as it stands then, including when completion is under 100. 100 remains the finished research score only. It is not the book gate.
 
 ### Supporting tables
 
