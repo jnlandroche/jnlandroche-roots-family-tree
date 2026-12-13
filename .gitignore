@@ -1,0 +1,38 @@
+# Secrets. Real values live in the host environment, never in git.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Future app (not built in this seed)
+node_modules/
+.next/
+out/
+dist/
+.turbo/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Vercel
+.vercel/
+
+# Supabase local CLI
+supabase/.temp/
+supabase/.branches/
+
+# Python
+__pycache__/
+.venv/
+*.pyc
+
+# Editors
+.idea/
+.vscode/
