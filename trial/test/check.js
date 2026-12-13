@@ -182,10 +182,46 @@ function checkWallet() {
   assert(wallet.hasFullCard({ teaser: { relation: 'Mother' } }) === false, 'a teaser alone is not a full card');
 }
 
+function checkModel() {
+  const vm = require('vm');
+  const context = { window: {} };
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js', 'model.js'), 'utf8'), context);
+  const geo = JSON.parse(fs.readFileSync(path.join(root, 'data', 'geo.json'), 'utf8'));
+  const family = {
+    completion_pct: 10,
+    completion_note: 'A sample note.',
+    meta: { title: 'Sample', proband_id: 'a' },
+    lines: [{ id: 'core', label: 'Family', color: '#c9a45c' }],
+    people: {
+      a: { id: 'a', name: 'Alex Sample', short: 'Alex', line: 'core', living: true, parents: ['b'] },
+      b: { id: 'b', name: 'Blair Sample', short: 'Blair', line: 'core', living: false, parents: [] }
+    },
+    places: { town: { id: 'town', name: 'Sample Town', lat: 43.2, lon: -71.5 } },
+    events: [
+      { id: 'e1', person: 'b', type: 'birth', when: '4 May 1840, Sample Town', text: 'born', place: 'town', c: 'CONFIRMED', s: 'S1', line: 'core' },
+      { id: 'e2', person: 'b', type: 'death', when: 'about 1902', text: 'died', place: 'town', c: 'LIKELY', s: 'S1', line: 'core' },
+      { id: 'e3', person: 'b', type: 'office', when: 'held office', text: 'no year', place: 'town', line: 'core' }
+    ],
+    sources: [{ id: 'S1', title: 'A sample source', type: 'record' }],
+    walls: { open: [], fell: [] }
+  };
+  const model = context.window.adaptFamily(family, geo);
+  const birth = model.events.filter(function (e) { return e.type === 'birth'; })[0];
+  const death = model.events.filter(function (e) { return e.type === 'death'; })[0];
+  assert(birth && birth.year === 1840, 'a year is read from the date text');
+  assert(death && death.year === 1902, 'a year is read from a short date');
+  assert(!model.events.some(function (e) { return e.type === 'office'; }), 'an event with no year stays off the timeline');
+  assert(model.sources.S1 && model.sources.S1.title === 'A sample source', 'a source list becomes a lookup');
+  assert(model.numbers.completion && model.numbers.completion.note === 'A sample note.', 'the completion note is kept');
+  assert(model.numbers.life.length === 1 && model.numbers.life[0].b === 1840 && model.numbers.life[0].d === 1902, 'a life span uses both years');
+}
+
 async function main() {
   checkFiles();
   checkWallet();
   checkPresent();
+  checkModel();
 
   const token = 'good-token-for-tests';
   const hash = crypto.createHash('sha256').update(token, 'utf8').digest('hex');

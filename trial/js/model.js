@@ -7,6 +7,27 @@
   function list(v) { return Array.isArray(v) ? v : []; }
   function text(v) { return typeof v === 'string' ? v : (typeof v === 'number' ? String(v) : ''); }
 
+  function yearFrom(event) {
+    const direct = Number(event && event.year);
+    if (Number.isFinite(direct) && direct >= 1500 && direct <= 2100) return Math.round(direct);
+    const when = text(event && event.when);
+    const found = when.match(/\b(?:1[5-9]\d{2}|20\d{2})\b/);
+    return found ? Number(found[0]) : 0;
+  }
+
+  function sourcesMap(family) {
+    const src = family && family.sources;
+    if (Array.isArray(src)) {
+      const out = {};
+      src.forEach(function (item) {
+        if (item && item.id) out[String(item.id)] = item;
+      });
+      return out;
+    }
+    if (src && typeof src === 'object') return src;
+    return {};
+  }
+
   function mediaSrc(src) {
     const s = text(src).trim();
     if (!s || s.indexOf('..') !== -1) return '';
@@ -220,12 +241,12 @@
     });
 
     const events = list(family && family.events).filter(function (e) { return e && typeof e === 'object' && P[e.person]; }).map(function (e) {
-      const year = Number(e.year);
+      const year = yearFrom(e);
       return {
         id: text(e.id),
         person: e.person,
         type: text(e.type),
-        year: isFinite(year) ? year : 0,
+        year: year,
         when: text(e.when),
         text: text(e.text),
         place: places[e.place] ? e.place : '',
@@ -295,7 +316,7 @@
     if (!migration.length) migration = [{ start: 1800, groups: { Elsewhere: 1 } }];
     const longest = life.slice().sort(function (a, b) { return b.age - a.age; })[0] || { age: 0, id: focus, name: P[focus].short };
     const avgAge = life.length ? Math.round(life.reduce(function (s, d) { return s + d.age; }, 0) / life.length) : 0;
-    const sources = family && family.sources && typeof family.sources === 'object' && !Array.isArray(family.sources) ? family.sources : {};
+    const sources = sourcesMap(family);
     const wallBag = family && family.walls && typeof family.walls === 'object' && !Array.isArray(family.walls) ? family.walls : {};
     const openWalls = list(wallBag.open || family.walls);
     const fellWalls = list(wallBag.fell);

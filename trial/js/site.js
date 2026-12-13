@@ -208,11 +208,11 @@ function timeline(){const v=$('#v-timeline');if(v.dataset.built)return;v.dataset
  v.onclick=e=>{const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}const c=e.target.closest('#tff .chip');if(c){const k=c.dataset.l?'l:'+c.dataset.l:'t:'+c.dataset.t;TLF.has(k)?TLF.delete(k):TLF.add(k);c.classList.toggle('on');river()}};river()}
 function river(){const ls=[...TLF].filter(k=>k[0]==='l').map(k=>k.slice(2)),ts=[...TLF].filter(k=>k[0]==='t').map(k=>k.slice(2));
  const ev=M.events.filter(e=>(!ls.length||ls.includes(e.line))&&(!ts.length||ts.includes(e.type)));let h='',dec=null,i=0;
- const lab={birth:'born',death:'died',marriage:'married',military:'military',immigration:'immigration',business:'business'};
+ const lab={birth:'born',death:'died',marriage:'married',military:'military',immigration:'immigration',business:'business',office:'office'};
  ev.forEach(e=>{const p=M.P[e.person];if(!p||!e.year)return;const d=Math.floor(e.year/10)*10;if(d!==dec){dec=d;h+='<div class="decade"><span>'+d+'s</span></div>'}
   const pl=e.place&&M.places[e.place]?M.places[e.place].name:'';const title=e.type==='marriage'?esc(p.short.split(' (')[0])+' &amp; '+esc((e.with||[]).map(i=>M.P[i].short.split(' (')[0]).join(', ')):esc(p.short.split(' (')[0]);
   const desc=e.type==='birth'||e.type==='death'?(pl||((e.when||'').length<70?(e.when||''):'')):e.text;
-  h+='<div class="ecard '+(i++%2?'R':'L')+'" data-go="'+p.id+'" style="'+cv(p.line)+'"><div class="av" style="'+avStyle(p)+'">'+(portrait(p)?'':esc(initials(p)))+'</div><div><div class="yr">'+e.year+'<span class="etype">'+lab[e.type]+'</span>'+(e.c?'<span class="badge b-'+e.c+'" style="margin-left:6px">'+e.c+'</span>':'')+'</div><h4>'+title+'</h4><p>'+esc(desc)+'</p></div></div>'});
+  h+='<div class="ecard '+(i++%2?'R':'L')+'" data-go="'+p.id+'" style="'+cv(p.line)+'"><div class="av" style="'+avStyle(p)+'">'+(portrait(p)?'':esc(initials(p)))+'</div><div><div class="yr">'+e.year+'<span class="etype">'+esc(lab[e.type]||e.type||'')+'</span>'+(e.c?'<span class="badge b-'+e.c+'" style="margin-left:6px">'+esc(e.c)+'</span>':'')+'</div><h4>'+title+'</h4><p>'+esc(desc)+'</p></div></div>'});
  $('#river').innerHTML=h||'<p class="vsub">No events match those filters.</p>'}
 /* ---------- places ---------- */
 let MAPC,JSEL=null,PSEL=null;
