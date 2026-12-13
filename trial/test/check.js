@@ -104,7 +104,12 @@ function checkFiles() {
   const robots = fs.readFileSync(path.join(root, 'robots.txt'), 'utf8');
   assert(/Disallow:\s*\//.test(robots), 'robots disallow');
   const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
-  assert(vercel.functions['api/session.js'].runtime === 'nodejs20.x', 'node 20 functions');
+  ['api/session.js', 'api/intake.js', 'api/action.js', 'api/family.js', 'api/media.js'].forEach(function (name) {
+    assert(vercel.functions[name] && vercel.functions[name].runtime == null, name + ' has no runtime pin');
+    assert(vercel.functions[name].maxDuration === 15, name + ' maxDuration');
+  });
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert(pkg.engines && pkg.engines.node === '24.x', 'node 24 engine');
 }
 
 function checkWallet() {

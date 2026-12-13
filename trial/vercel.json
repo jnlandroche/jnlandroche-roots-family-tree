@@ -1,25 +1,20 @@
 {
   "functions": {
     "api/session.js": {
-      "runtime": "nodejs20.x",
       "maxDuration": 15,
       "includeFiles": "invites.json"
     },
     "api/intake.js": {
-      "runtime": "nodejs20.x",
       "maxDuration": 15
     },
     "api/action.js": {
-      "runtime": "nodejs20.x",
       "maxDuration": 15
     },
     "api/family.js": {
-      "runtime": "nodejs20.x",
       "maxDuration": 15,
       "includeFiles": "data/families/*.json"
     },
     "api/media.js": {
-      "runtime": "nodejs20.x",
       "maxDuration": 15,
       "includeFiles": "data/families/media/**"
     }
